@@ -84,19 +84,19 @@ export function requireAuth(req, res, next) {
   // Si NO está autenticado
   if (isApiRequest || req.method !== 'GET') {
     // Para APIs o métodos no-GET, devolver JSON
-    return res.status(401).json({
+    return res.status(403).json({
       success: false,
       message: 'Acceso no autorizado',
       data: null,
-      error: 'Error 401: No autenticado'
+      error: 'Error 403: No autenticado'
     });
   }
   
-  // Para peticiones GET no-API, mostrar vista 401
-  return res.status(401).render('401', {
+  // Para peticiones GET no-API, mostrar vista 403
+  return res.status(403).render('403', {
     title: 'Acceso no autorizado',
     message: 'Debes iniciar sesión para acceder a esta página.',
-    statusCode: 401
+    statusCode: 403
   });
 }
 
@@ -125,6 +125,71 @@ export function redirectIfAuthenticated(req, res, next) {
   
   // Si no está autenticado o no es una ruta de auth, continuar
   next();
+}
+
+export function redirecionarSiLogueado(req, res, next) {
+  // Verificar si el usuario tiene sesión activa
+  const isAuthenticated = req.session && req.session.username && req.session.role;
+  
+  // Si está autenticado Y está intentando acceder a rutas de autenticación
+  const isAuthRoute = [
+    '/login',
+  ].some(route => req.path === route);
+  
+  if (isAuthenticated && isAuthRoute) {
+    // Redirigir al home si ya está logueado y quiere acceder a rutas de auth
+    return res.redirect(`/${req.session.role}`);
+  }
+  
+  // Si no está autenticado o no es una ruta de auth, continuar
+  next();
+}
+
+export function soloRolComensal(req, res, next) {
+    // Verificar si el usuario tiene sesión activa
+    const role = req.session.role;
+
+    if (role != 'comensal') {
+        return res.status(403).render('403', {
+            title: 'Acceso no autorizado',
+            message: 'Debes tener una cuenta para entrar',
+            statusCode: 403
+        });
+    }
+
+    // Si no está autenticado o no es una ruta de auth, continuar
+    next();
+}
+
+export function soloLocal(req, res, next){
+  // Verificar si el usuario tiene sesión activa
+  const role = req.session.role;
+
+  if(role!='local'){
+    return res.status(403).render ('403', {
+      title: 'Acceso no autorizado',
+      message: 'Debes tener cuenta de encargado para entrar',
+      statusCode: 403
+    });
+  }
+  // Si no está autenticado o no es una ruta de auth, continuar
+    next();
+}
+
+export function soloRolAdmin(req, res, next) {
+    // Verificar si el usuario tiene sesión activa
+    const role = req.session.role;
+
+    if (role != 'administrador') {
+        return res.status(403).render('403', {
+            title: 'Acceso no autorizado',
+            message: 'Debes ser administrador para entrar',
+            statusCode: 403
+        });
+    }
+
+    // Si no está autenticado o no es una ruta de auth, continuar
+    next();
 }
 
 export function viewFlash(req, res, next) {

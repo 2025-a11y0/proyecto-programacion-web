@@ -1,109 +1,120 @@
-<!-- views\website\login.ejs -->
+<!-- views/website/login.ejs  (mockup 1.2 · Inicio de sesión) -->
 <% layout("layouts/access") %>
 
-<div class="login-form bg-white bg-opacity-90 p-5 mt-5">
+<%
+  // Variables que envía el controlador (pueden no existir la primera vez)
+  const hayError     = typeof mensaje !== 'undefined' && mensaje;
+  const detalleError = (typeof detalle !== 'undefined' && detalle) ? detalle : 'Verifica tus datos e inténtalo otra vez.';
+  const correoValor  = typeof correo !== 'undefined' ? correo : '';
+%>
 
-  <!-- Logo
-    asdfa
-    sdfasd
-    fasd -->
-  <div class="text-center mb-4">
-    <img
-      src="/assets/img/ulimaLogo.png"
-      width="203"
-      height="50"
-      alt="Universidad de Lima"
-    >
+<section class="cb-login">
+  <div class="row g-0">
+
+    <!-- ============ Panel izquierdo ============ -->
+    <div class="col-lg-6 cb-login-left">
+      <div class="cb-login-copy">
+        <h1>Tu pedido listo a la hora que elijas</h1>
+
+        <p>
+          Ingresa con tu correo institucional para pedir en los locales
+          del campus y seguir tus pedidos en curso.
+        </p>
+
+        <div class="cb-img-slot cb-login-img">
+          <!-- aquí va la foto del pedido en el mostrador -->
+          <img
+            src="/assets/img/pedido_mostrador.jpg"
+            alt="Pedido listo en el mostrador de una cafetería del campus"
+            width="460"
+            height="190"
+          >
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ============ Panel derecho: formulario ============ -->
+    <div class="col-lg-6 cb-login-right">
+      <div class="cb-login-card">
+
+        <h2>Inicia sesión</h2>
+
+        <% if (hayError) { %>
+          <div class="cb-alert-error" role="alert">
+            <strong><%= mensaje %></strong>
+            <%= detalleError %>
+          </div>
+        <% } %>
+
+        <form action="/login" method="POST" id="formLogin">
+
+          <label for="txtCorreo" class="cb-label">Correo institucional</label>
+          <input
+            type="email"
+            class="cb-input"
+            id="txtCorreo"
+            name="correo"
+            placeholder="tucorreo@aloe.ulima.edu.pe"
+            value="<%= correoValor %>"
+            autocomplete="username"
+            required
+            autofocus
+          >
+
+          <label for="txtPassword" class="cb-label">Contraseña</label>
+          <input
+            type="password"
+            class="cb-input"
+            id="txtPassword"
+            name="password"
+            placeholder="Ingresa tu contraseña"
+            autocomplete="current-password"
+            required
+          >
+
+          <div class="d-flex justify-content-between align-items-center my-3">
+            <label class="cb-check">
+              <input type="checkbox" name="recordarme" value="1">
+              Recordarme
+            </label>
+
+            <a href="/reset-password" class="cb-link">¿Olvidaste tu contraseña?</a>
+          </div>
+
+          <button type="submit" class="cb-btn cb-btn-primary w-100" id="btnIngresar">
+            Ingresar
+          </button>
+
+        </form>
+
+        <p class="text-center small cb-muted mt-3 mb-0">
+          ¿No tienes cuenta?
+          <a href="/registro" class="cb-link">Crear cuenta</a>
+        </p>
+
+      </div>
+    </div>
+
   </div>
-
-  <!-- Usuario -->
-  <div class="mb-3">
-    <label for="txtUser" class="form-label">
-      Usuario
-    </label>
-
-    <input
-      class="form-control"
-      type="text"
-      name="username"
-      id="txtUser"
-      placeholder="Ingrese su usuario"
-    >
-  </div>
-
-  <!-- Contraseña -->
-  <div class="mb-3">
-    <label for="txtPassword" class="form-label">
-      Contraseña
-    </label>
-
-    <input
-      class="form-control"
-      type="password"
-      name="password"
-      id="txtPassword"
-      placeholder="Ingrese su contraseña"
-    >
-  </div>
-
-  <!-- Botón -->
-  <div class="d-grid mb-3">
-    <button type="button" class="btn btn-dark" onclick="ingresar()">
-      Iniciar Sesión
-    </button>
-  </div>
-
-  <!-- Recuperar contraseña -->
-  <div class="text-center mb-4">
-    <a href="/reset-password">
-      ¿Has olvidado tu contraseña?
-    </a>
-  </div>
-
-  <!-- Comunicado -->
-  <div class="bg-secondary text-white p-3 mb-4">
-
-    <h5 class="mb-3">
-      COMUNICADO
-    </h5>
-
-    <p class="mb-0 small">
-      Estimados usuarios de la comunidad ULima:
-      <br><br>
-
-      Para resolver sus consultas sobre las plataformas
-      Blackboard y Zoom, ponemos a su disposición los siguientes
-      canales de atención:
-      <br><br>
-
-      Correo electrónico: soporteaulas@ulima.edu.pe
-      <br>
-      Teléfono: 01 437 8800
-      <br>
-      Anexo (en campus): 500
-      <br>
-      Presencial: Sótano Edificio L2.
-      <br>
-      Horario: Lunes a viernes 7-22hrs, Sábados 7-13hrs
-    </p>
-
-  </div>
-
-  <!-- Copyright -->
-  <div class="text-center">
-    <small class="text-muted">
-      © 1997-2026 Blackboard Inc. Todos los derechos reservados.
-    </small>
-  </div>
-
-</div>
+</section>
 
 
 <script>
-  function ingresar(){
-    let username = document.getElementById("txtUser").value;
-    console.log(username)
-    let password = document.getElementById("txtPassword").value;
-    console.log(password)
-  }
+  // Estado "cargando": el botón se deshabilita mientras se valida
+  (function () {
+    const form = document.getElementById('formLogin');
+    const btn  = document.getElementById('btnIngresar');
+
+    form.addEventListener('submit', function () {
+      btn.disabled = true;
+      btn.textContent = 'Ingresando…';
+    });
+
+    // Si el usuario vuelve atrás con el navegador, se restablece el botón
+    window.addEventListener('pageshow', function () {
+      btn.disabled = false;
+      btn.textContent = 'Ingresar';
+    });
+  })();
 </script>

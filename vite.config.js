@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) => {
   const minSuffix = shouldMinify ? '.min' : ''
 
   return {
-    base: '/dist/', 
+    base: '/dist/',
     publicDir: false,
     plugins: [
       react()
@@ -20,7 +20,14 @@ export default defineConfig(({ mode }) => {
       minify: shouldMinify,
       rollupOptions: {
         input: {
+          // Visitante: landing, locales y cartas en modo lectura, login, registro,
+          // recuperar contraseña y páginas de error (403/404)
           'web': resolve(__dirname, 'src/entries/web.jsx'),
+          // Comensal: catálogo, carrito, pedidos, calificaciones y mi cuenta
+          'comensal': resolve(__dirname, 'src/entries/comensal.jsx'),
+          // Local: perfil, carta, bandeja de atención y resumen del día
+          'local': resolve(__dirname, 'src/entries/local.jsx'),
+          // Administrador: cuentas, métricas y rankings de todos los locales
           'admin': resolve(__dirname, 'src/entries/admin.jsx'),
         },
         output: {

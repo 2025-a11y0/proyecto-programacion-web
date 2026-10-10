@@ -1,226 +1,43 @@
-<!-- views/partials/_navbar.ejs -->
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm sticky-top">
+<!-- views/partials/_navbar.ejs (cabecera pública · visitante) -->
+<nav class="navbar navbar-expand-lg sticky-top cb-navbar">
 
-  <div class="container">
+  <!-- container-fluid + px-3/px-lg-4: los elementos quedan cerca de las esquinas -->
+  <div class="container-fluid px-3 px-lg-4">
 
-    <!-- Brand -->
-    <a
-      class="navbar-brand fw-bold text-success d-flex align-items-center"
-      href="/">
-
-      <i class="fa-solid fa-shield-halved fs-4 me-2"></i>
-
-      <span>
-        PlayerStats
-      </span>
-
+    <a class="navbar-brand d-flex align-items-center" href="/">
+      <!-- aquí irá el logo de CoffeeBreak -->
+      <img src="/assets/img/CoffeeBreak.png" alt="CoffeeBreak" height="20" width="110">
     </a>
 
-
-    <!-- Mobile button -->
-    <button
-      class="navbar-toggler"
-      type="button"
-      data-bs-toggle="collapse"
-      data-bs-target="#navbarContent"
-      aria-controls="navbarContent"
-      aria-expanded="false"
-      aria-label="Abrir menú">
-
+    <button class="navbar-toggler"
+            type="button"
+            data-bs-toggle="collapse"
+            data-bs-target="#navbarContent"
+            aria-controls="navbarContent"
+            aria-expanded="false"
+            aria-label="Abrir menú">
       <span class="navbar-toggler-icon"></span>
-
     </button>
 
+    <div class="collapse navbar-collapse" id="navbarContent">
 
-    <!-- Navbar content -->
-    <div
-      class="collapse navbar-collapse"
-      id="navbarContent">
-
-      <!-- Main navigation -->
       <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-
-        <!-- Inicio -->
         <li class="nav-item">
-
-          <a
-            class="nav-link active"
-            href="/">
-
-            <i class="fa-solid fa-house me-1"></i>
-            Inicio
-
-          </a>
-
+          <a class="nav-link cb-navlink" href="/locales">Locales</a>
         </li>
-
-
-        <!-- Jugadores -->
         <li class="nav-item">
-
-          <a
-            class="nav-link"
-            href="/players">
-
-            <i class="fa-solid fa-users me-1"></i>
-            Jugadores
-
-          </a>
-
+          <a class="nav-link cb-navlink" href="/#como-funciona">Cómo funciona</a>
         </li>
-
-
-        <!-- Equipos -->
         <li class="nav-item">
-
-          <a
-            class="nav-link"
-            href="/teams">
-
-            <i class="fa-solid fa-shield-halved me-1"></i>
-            Equipos
-
-          </a>
-
+          <a class="nav-link cb-navlink" href="/registro-local">Registrar mi local</a>
         </li>
-
-
-        <!-- Ligas -->
-        <li class="nav-item">
-
-          <a
-            class="nav-link"
-            href="/leagues">
-
-            <i class="fa-solid fa-trophy me-1"></i>
-            Ligas
-
-          </a>
-
-        </li>
-
-
-        <!-- Explorar -->
-        <li class="nav-item dropdown">
-
-          <a
-            class="nav-link dropdown-toggle"
-            href="#"
-            role="button"
-            data-bs-toggle="dropdown"
-            aria-expanded="false">
-
-            <i class="fa-solid fa-compass me-1"></i>
-            Explorar
-
-          </a>
-
-
-          <ul class="dropdown-menu shadow">
-
-            <li>
-              <h6 class="dropdown-header">
-                Posiciones
-              </h6>
-            </li>
-
-            <li>
-              <a
-                class="dropdown-item"
-                href="/players?position=ST">
-
-                <i class="fa-solid fa-futbol me-2"></i>
-                Delanteros
-
-              </a>
-            </li>
-
-            <li>
-              <a
-                class="dropdown-item"
-                href="/players?position=CM">
-
-                <i class="fa-solid fa-arrows-left-right me-2"></i>
-                Mediocampistas
-
-              </a>
-            </li>
-
-            <li>
-              <a
-                class="dropdown-item"
-                href="/players?position=CB">
-
-                <i class="fa-solid fa-shield me-2"></i>
-                Defensas
-
-              </a>
-            </li>
-
-            <li>
-              <a
-                class="dropdown-item"
-                href="/players?position=GK">
-
-                <i class="fa-solid fa-hand me-2"></i>
-                Arqueros
-
-              </a>
-            </li>
-
-            <li>
-              <hr class="dropdown-divider">
-            </li>
-
-            <li>
-              <a
-                class="dropdown-item"
-                href="/players">
-
-                <i class="fa-solid fa-table-cells-large me-2"></i>
-                Todos los jugadores
-
-              </a>
-            </li>
-
-          </ul>
-
-        </li>
-
       </ul>
 
-
-      <!-- Search -->
-      <form
-        class="d-flex"
-        role="search"
-        action="/players"
-        method="GET">
-
-        <div class="input-group">
-
-          <input
-            class="form-control"
-            type="search"
-            name="search"
-            placeholder="Buscar jugador..."
-            aria-label="Buscar jugador"
-          >
-
-          <button
-            class="btn btn-success"
-            type="submit">
-
-            <i class="fa-solid fa-magnifying-glass"></i>
-
-          </button>
-
-        </div>
-
-      </form>
+      <div class="d-flex gap-2">
+        <a href="/login" class="cb-btn cb-btn-outline">Iniciar sesión</a>
+        <a href="/registro" class="cb-btn cb-btn-primary">Crear cuenta</a>
+      </div>
 
     </div>
-
   </div>
-
 </nav>

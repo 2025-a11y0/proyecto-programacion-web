@@ -1,0 +1,217 @@
+/* Archivo estático: se sirve desde /css/coffeebreak.css (carpeta public/css).
+   Las fuentes (Poppins e Inter) se cargan con <link> en layouts/website.ejs */
+
+:root {
+  --cb-primary: #D6402F;
+  --cb-primary-dark: #AB3024;
+  --cb-primary-soft: #FCEAE7;
+  --cb-accent: #5B9B2E;
+  --cb-accent-dark: #497D24;
+  --cb-bg: #FFFBF8;
+  --cb-border: #EFE2DC;
+  --cb-text: #261915;
+  --cb-muted: #7C6960;
+  --cb-shadow: 0 2px 12px rgba(38, 25, 21, .10);
+}
+
+body {
+  font-family: 'Inter', sans-serif;
+  background: var(--cb-bg);
+  color: var(--cb-text);
+}
+
+h1, h2, h3, h4, h5, h6, .cb-title { font-family: 'Poppins', sans-serif; font-weight: 600; }
+.cb-muted { color: var(--cb-muted); }
+
+/* ---------- Botones (alto mínimo 44px) ---------- */
+.cb-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 0 24px; border-radius: 12px;
+  font-weight: 600; text-decoration: none; border: 2px solid var(--cb-primary);
+  transition: background .15s;
+}
+.cb-btn:focus-visible { outline: 3px solid var(--cb-text); outline-offset: 2px; }
+.cb-btn-primary { background: var(--cb-primary); color: #fff; }
+.cb-btn-primary:hover { background: var(--cb-primary-dark); border-color: var(--cb-primary-dark); color: #fff; }
+.cb-btn-outline { background: transparent; color: var(--cb-primary); }
+.cb-btn-outline:hover { background: var(--cb-primary-soft); color: var(--cb-primary-dark); }
+.cb-btn-green { background: var(--cb-accent); border-color: var(--cb-accent); color: #fff; }
+.cb-btn-green:hover { background: var(--cb-accent-dark); border-color: var(--cb-accent-dark); color: #fff; }
+.cb-link { color: var(--cb-primary); font-weight: 600; font-size: 14px; text-decoration: none; }
+.cb-link:hover { color: var(--cb-primary-dark); text-decoration: underline; }
+
+/* ---------- Navbar ---------- */
+.cb-navbar { background: #fff; border-bottom: 1px solid var(--cb-border); }
+.cb-navlink { color: var(--cb-muted); font-weight: 500; font-size: 14px; }
+.cb-navlink:hover { color: var(--cb-primary); }
+
+/* ---------- Footer compacto ---------- */
+.cb-footer { background: var(--cb-text); color: #fff; font-size: 13px; }
+.cb-footer h6 { font-size: 11px; letter-spacing: .08em; margin-bottom: 8px; color: #C9B8AF; }
+.cb-footer ul { margin: 0; padding: 0; list-style: none; }
+.cb-footer li { margin-bottom: 4px; color: #fff; }
+.cb-footer a { color: #fff; text-decoration: none; }
+.cb-footer a:hover { text-decoration: underline; }
+
+/* ---------- Espacios para imágenes ---------- */
+.cb-img-slot {
+  background: var(--cb-primary-soft);
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+}
+.cb-img-slot img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
+
+/* ---------- Hero ---------- */
+.cb-hero { background: var(--cb-primary-soft); padding: 48px 0; }
+.cb-hero h1 { font-size: clamp(2rem, 4.5vw, 3rem); line-height: 1.1; }
+.cb-hero-img { height: 260px; border-radius: 20px; border: 1px solid var(--cb-border); }
+
+.cb-search { display: flex; gap: 8px; max-width: 520px; }
+.cb-search input {
+  flex: 1; min-height: 44px; padding: 0 14px; font-size: 15px;
+  background: #fff; border: 1px solid var(--cb-border); border-radius: 12px;
+}
+.cb-search input:focus-visible { outline: 3px solid var(--cb-primary); outline-offset: 1px; }
+
+.cb-stats { display: flex; flex-wrap: wrap; gap: 6px 24px; margin-top: 14px; font-size: 13px; color: var(--cb-muted); }
+
+/* ---------- Tarjetas de local ---------- */
+.cb-local {
+  display: block; height: 100%; overflow: hidden;
+  background: #fff; border: 1px solid var(--cb-border); border-radius: 20px;
+  box-shadow: var(--cb-shadow); color: inherit; text-decoration: none;
+  transition: box-shadow .15s, transform .15s;
+}
+.cb-local:hover { color: inherit; box-shadow: 0 6px 20px rgba(38, 25, 21, .16); transform: translateY(-2px); }
+.cb-local.is-closed { opacity: .5; }          /* los cerrados se atenúan, nunca se ocultan */
+.cb-local-img { height: 130px; }
+.cb-local-body { padding: 12px 14px 14px; }
+.cb-local-name { font-family: 'Poppins', sans-serif; font-weight: 500; font-size: 15px; margin: 0; }
+.cb-local-meta { font-size: 13px; color: var(--cb-muted); margin: 4px 0 0; }
+
+.cb-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.cb-open { background: #E8F3DD; color: #3F7320; }
+.cb-closed { background: var(--cb-border); color: var(--cb-muted); }
+
+/* ---------- Pasos ---------- */
+.cb-step {
+  height: 100%; padding: 18px 20px;
+  background: #fff; border: 1px solid var(--cb-border); border-radius: 16px; box-shadow: var(--cb-shadow);
+}
+.cb-step-num {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; margin-bottom: 10px; border-radius: 50%;
+  background: var(--cb-primary); color: #fff; font: 600 13px 'Poppins', sans-serif;
+}
+.cb-step h3 { font-size: 16px; margin: 0 0 4px; }
+.cb-step p { font-size: 13px; margin: 0; color: var(--cb-muted); }
+
+/* ---------- Banner "¿Atiendes un local?" ---------- */
+.cb-cta { background: var(--cb-text); color: #fff; border-radius: 16px; padding: 20px 28px; }
+.cb-cta h2 { font-size: 1.125rem; margin: 0 0 2px; }
+.cb-cta p { font-size: 13px; margin: 0; color: #E6DAD3; }
+.cb-cta .cb-btn { min-height: 48px; }
+
+/* =====================================================
+   LOGIN (1.2) · layout auth + footer delgado
+===================================================== */
+:root { --cb-danger: #B4322B; }
+
+.cb-auth { flex: 1; display: grid; grid-template-columns: 1fr 1fr; min-height: 560px; }
+
+.cb-auth-left {
+  background: var(--cb-primary-soft);
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 48px clamp(24px, 4vw, 56px);
+}
+.cb-auth-left h1 { font-size: clamp(1.75rem, 3vw, 2.25rem); line-height: 1.15; max-width: 340px; margin: 0 0 12px; }
+.cb-auth-left p { color: var(--cb-muted); max-width: 360px; margin: 0; }
+.cb-auth-img {
+  width: 100%; max-width: 370px; height: 155px; margin-top: 24px;
+  border-radius: 16px; border: 1px solid var(--cb-border); background: rgba(214, 64, 47, .08);
+}
+
+.cb-auth-right {
+  display: flex; align-items: center; justify-content: center;
+  padding: 48px 24px; background: var(--cb-bg);
+}
+.cb-auth-card {
+  width: 100%; max-width: 380px; padding: 24px;
+  background: #fff; border: 1px solid var(--cb-border); border-radius: 16px; box-shadow: var(--cb-shadow);
+}
+.cb-auth-card h2 { font-size: 22px; margin: 0 0 16px; }
+
+.cb-label {
+  display: block; margin-bottom: 4px;
+  font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--cb-muted);
+}
+.cb-input {
+  width: 100%; min-height: 44px; padding: 0 12px;
+  font-size: 14px; background: #fff; border: 1px solid var(--cb-border); border-radius: 10px;
+}
+.cb-input:focus-visible { outline: 3px solid rgba(214, 64, 47, .30); border-color: var(--cb-primary); }
+.cb-input.is-invalid { border-color: var(--cb-danger); }
+.cb-error { margin-top: 4px; font-size: 12px; color: var(--cb-danger); }
+.cb-error:empty { display: none; }
+
+.cb-alert {
+  display: flex; flex-direction: column; gap: 2px; margin-bottom: 14px; padding: 10px 12px;
+  font-size: 13px; color: var(--cb-danger); background: #FBE9E7; border: 1px solid #F0C4BE; border-radius: 10px;
+}
+.cb-alert span { color: var(--cb-muted); font-size: 12px; }
+
+.cb-auth-row { display: flex; justify-content: space-between; align-items: center; margin: 12px 0 16px; font-size: 12px; }
+.cb-auth-row input[type="checkbox"] { accent-color: var(--cb-primary); margin-right: 6px; }
+.cb-auth-foot { margin: 14px 0 0; text-align: center; font-size: 12px; color: var(--cb-muted); }
+
+.cb-footer-slim { background: var(--cb-text); color: #fff; font-size: 12px; padding: 14px 0; }
+.cb-footer-slim a { color: #fff; text-decoration: none; }
+.cb-footer-slim a:hover { text-decoration: underline; }
+
+@media (max-width: 991px) {
+  .cb-auth { grid-template-columns: 1fr; }
+  .cb-auth-left { display: none; }
+}
+
+/* =====================================================
+   LOGIN (mockup 1.2)  — pegar este bloque al final de tu coffeebreak.css
+===================================================== */
+.cb-login > .row { min-height: 72vh; }
+
+.cb-login-left {
+  background: var(--cb-primary-soft);
+  display: flex; align-items: center;
+  padding: 48px 24px;
+}
+.cb-login-copy { width: 100%; max-width: 460px; }
+.cb-login-copy h1 { font-size: clamp(1.75rem, 3vw, 2.25rem); line-height: 1.15; margin-bottom: 12px; }
+.cb-login-copy p { color: var(--cb-muted); margin-bottom: 20px; }
+.cb-login-img { height: 190px; border-radius: 16px; border: 1px solid var(--cb-border); }
+
+.cb-login-right {
+  background: var(--cb-bg);
+  display: flex; align-items: center; justify-content: center;
+  padding: 40px 16px;
+}
+.cb-login-card {
+  width: 100%; max-width: 440px; padding: 24px;
+  background: #fff; border: 1px solid var(--cb-border); border-radius: 16px; box-shadow: var(--cb-shadow);
+}
+.cb-login-card h2 { font-size: 1.5rem; margin: 0; }
+
+.cb-label {
+  display: block; margin: 16px 0 6px;
+  font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--cb-muted);
+}
+.cb-input {
+  width: 100%; min-height: 44px; padding: 0 14px; font-size: 15px;
+  background: #fff; border: 1px solid var(--cb-border); border-radius: 10px;
+}
+.cb-input:focus-visible { outline: 3px solid var(--cb-primary); outline-offset: 1px; }
+.cb-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--cb-muted); cursor: pointer; }
+
+.cb-alert-error {
+  margin-top: 14px; padding: 10px 12px; font-size: 13px;
+  background: #FBEAE8; border: 1px solid #E9B7B2; border-radius: 10px; color: #8F2A24;
+}
+.cb-alert-error strong { display: block; }

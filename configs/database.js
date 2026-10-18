@@ -1,3 +1,4 @@
+// configs/database.js
 import { Sequelize } from 'sequelize';
 import pg from 'pg'; // <-- Forzar la inclusión del paquete en el build de Vercel
 import dotenv from 'dotenv';

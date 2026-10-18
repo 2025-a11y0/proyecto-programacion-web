@@ -22,13 +22,13 @@ export default defineConfig(({ mode }) => {
         input: {
           // Visitante: landing, locales y cartas en modo lectura, login, registro,
           // recuperar contraseña y páginas de error (403/404)
-          'web': resolve(__dirname, 'src/entries/web.jsx'),
+          'web': resolve(__dirname, 'src/entries/web/web.jsx'),
           // Comensal: catálogo, carrito, pedidos, calificaciones y mi cuenta
-          'comensal': resolve(__dirname, 'src/entries/comensal.jsx'),
+          'comensal': resolve(__dirname, 'src/entries/comensal/comensal.jsx'),
           // Local: perfil, carta, bandeja de atención y resumen del día
-          'local': resolve(__dirname, 'src/entries/local.jsx'),
+          'local': resolve(__dirname, 'src/entries/local/local.jsx'),
           // Administrador: cuentas, métricas y rankings de todos los locales
-          'admin': resolve(__dirname, 'src/entries/admin.jsx'),
+          'admin': resolve(__dirname, 'src/entries/admin/admin.jsx'),
         },
         output: {
           entryFileNames: `js/[name]${minSuffix}.js`,

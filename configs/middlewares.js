@@ -1,6 +1,7 @@
 // configs/middlewares.js
 
 import { hasRole } from '../configs/helpers.js';
+import { buscarUsuarioPorId } from '../website/usuarios.js';
 
 /**
  * Middleware para manejar errores 404
@@ -71,6 +72,13 @@ export function requireAuth(req, res, next) {
   // Verificar si el usuario tiene sesión activa
   const isAuthenticated = req.session && req.session.user && req.session.user.id;
   if (isAuthenticated) {
+    // Si cambió su contraseña en otra sesión (o la cuenta ya no existe), esta sesión deja de valer
+    const usuario = buscarUsuarioPorId(req.session.user.id);
+    const sesionVigente = usuario && (usuario.versionSesion || 0) === (req.session.versionSesion || 0);
+    if (!sesionVigente) {
+      return req.session.destroy(() => res.redirect('/login'));
+    }
+
     // Si está autenticado, continuar
     return next();
   }
@@ -134,6 +142,8 @@ export function redirecionarSiLogueado(req, res, next) {
   // Si está autenticado Y está intentando acceder a rutas de autenticación
   const isAuthRoute = [
     '/login',
+    '/registro',
+    '/registro-local',
   ].some(route => req.path === route);
   
   if (isAuthenticated && isAuthRoute) {

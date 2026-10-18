@@ -1,4 +1,6 @@
+<!-- views/403.ejs -->
 <% layout("layouts/comensal") %>
+<% const esComensal = typeof session !== "undefined" && session && session.role === "comensal"; %>
 
 <!DOCTYPE html>
 <html lang="es">
@@ -33,8 +35,8 @@
       </p>
 
       <div class="error-actions">
-        <a href="/locales" class="btn-cp btn-cp-primary">Ver locales abiertos</a>
-        <a href="/mis-pedidos" class="btn-cp btn-cp-secondary">Ir a mis pedidos</a>
+        <a href="<%= esComensal ? "/comensal/locales" : "/locales" %>" class="btn-cp btn-cp-primary">Ver locales abiertos</a>
+        <a href="<%= esComensal ? "/comensal/pedidos" : "/login" %>" class="btn-cp btn-cp-secondary">Ir a mis pedidos</a>
       </div>
 
     </div>

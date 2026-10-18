@@ -6,6 +6,8 @@
   const hayError     = typeof mensaje !== 'undefined' && mensaje;
   const detalleError = (typeof detalle !== 'undefined' && detalle) ? detalle : 'Verifica tus datos e inténtalo otra vez.';
   const correoValor  = typeof correo !== 'undefined' ? correo : '';
+  // Mensaje verde que llega con req.flash('success', ...) (por ejemplo, al crear la cuenta)
+  const exito        = (typeof successMessage !== 'undefined' && successMessage.length) ? successMessage[0] : '';
 %>
 
 <section class="cb-login">
@@ -40,14 +42,19 @@
 
         <h2>Inicia sesión</h2>
 
-        <% if (hayError) { %>
-          <div class="cb-alert-error" role="alert">
-            <strong><%= mensaje %></strong>
-            <%= detalleError %>
-          </div>
+        <% if (exito) { %>
+          <div class="cb-alert-ok" role="status"><%= exito %></div>
         <% } %>
 
-        <form action="/login" method="POST" id="formLogin">
+        <!-- Alerta: siempre existe, pero está oculta (d-none) si no hay error.
+             El servidor la muestra con su mensaje y el JavaScript de abajo también. -->
+        <div class="cb-alert-error <% if (!hayError) { %> d-none <% } %>" role="alert" id="alertMessage">
+          <strong><%= hayError ? mensaje : '' %></strong>
+          <%= hayError ? detalleError : '' %>
+        </div>
+
+        <!-- novalidate: desactiva los avisos del navegador, las validaciones las hace la función ingresar() -->
+        <form action="/login" method="POST" id="formLogin" onsubmit="ingresar(event)" novalidate>
 
           <label for="txtCorreo" class="cb-label">Correo institucional</label>
           <input
@@ -58,7 +65,6 @@
             placeholder="tucorreo@aloe.ulima.edu.pe"
             value="<%= correoValor %>"
             autocomplete="username"
-            required
             autofocus
           >
 
@@ -70,7 +76,6 @@
             name="password"
             placeholder="Ingresa tu contraseña"
             autocomplete="current-password"
-            required
           >
 
           <div class="d-flex justify-content-between align-items-center my-3">
@@ -101,20 +106,41 @@
 
 
 <script>
-  // Estado "cargando": el botón se deshabilita mientras se valida
-  (function () {
-    const form = document.getElementById('formLogin');
-    const btn  = document.getElementById('btnIngresar');
+  // Se ejecuta al presionar "Ingresar", antes de enviar el formulario al servidor
+  function ingresar(evento) {
+    let correo = document.getElementById("txtCorreo").value.trim();
+    let password = document.getElementById("txtPassword").value;
 
-    form.addEventListener('submit', function () {
-      btn.disabled = true;
-      btn.textContent = 'Ingresando…';
-    });
+    if (correo == "" || password == "") {
+      evento.preventDefault(); // detiene el envío del formulario
+      mostrarError("Completa tu correo y tu contraseña.", "Ambos campos son obligatorios.");
+    } else if (!correo.endsWith("@aloe.ulima.edu.pe") && !correo.endsWith("@ulima.edu.pe")) {
+      evento.preventDefault();
+      mostrarError("Usa tu correo institucional.", "Debe terminar en @aloe.ulima.edu.pe o @ulima.edu.pe");
+    } else {
+      // Todo completo: se deja enviar el formulario y el servidor revisa la contraseña
+      let btnIngresar = document.getElementById("btnIngresar");
+      btnIngresar.disabled = true;
+      btnIngresar.innerHTML = "Ingresando…";
+    }
+  }
 
-    // Si el usuario vuelve atrás con el navegador, se restablece el botón
-    window.addEventListener('pageshow', function () {
-      btn.disabled = false;
-      btn.textContent = 'Ingresar';
-    });
-  })();
+  function mostrarError(mensaje, detalle) {
+    let alertMessage = document.getElementById("alertMessage");
+
+    alertMessage.classList.remove("d-none");
+    alertMessage.innerHTML = "<strong>" + mensaje + "</strong> " + detalle;
+
+    // A los 5 segundos se vuelve a ocultar
+    setTimeout(() => {
+      alertMessage.classList.add("d-none");
+    }, 5000);
+  }
+
+  // Si el usuario vuelve atrás con el navegador, se restablece el botón
+  window.addEventListener("pageshow", function () {
+    let btnIngresar = document.getElementById("btnIngresar");
+    btnIngresar.disabled = false;
+    btnIngresar.innerHTML = "Ingresar";
+  });
 </script>

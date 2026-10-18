@@ -1,4 +1,4 @@
-// src/components/widgets/UploadFile.jsx
+// src/widgets/UploadFile.jsx
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import axios from 'axios';
 import './UploadFile.css'

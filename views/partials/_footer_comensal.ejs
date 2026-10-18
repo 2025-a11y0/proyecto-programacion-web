@@ -4,7 +4,7 @@
 
     <div class="footer-comensal__links">
       <strong class="footer-comensal__brand">Coffee Break</strong>
-      <a href="/locales">Locales</a>
+      <a href="<%= (typeof session !== "undefined" && session && session.role === "comensal") ? "/comensal/locales" : "/locales" %>">Locales</a>
       <a href="/#como-funciona">Cómo funciona</a>
       <a href="/terminos">Términos del servicio</a>
       <a href="mailto:coffeebreak@ulima.edu.pe">coffeebreak@ulima.edu.pe</a>

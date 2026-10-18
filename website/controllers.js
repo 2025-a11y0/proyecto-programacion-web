@@ -1,4 +1,8 @@
 // website/controllers.js
+import crypto from 'crypto';
+import { USUARIOS } from './usuarios.js';
+import { validarPassword, validarNombres, validarCelular } from './validaciones.js';
+
 export function home(req, res) {
   return res.render('website/home', {
     title: 'Grupo 8',
@@ -8,55 +12,11 @@ export function home(req, res) {
   });
 }
 
-export function about(req, res) {
-  return res.render('website/about', {
-    title: 'Acerca de',
-    currentPage: 'about',
-    description:
-      'Esta es una aplicación de ejemplo creada con Node.js, Express y EJS.'
-  });
-}
-
-
-export function contact(req, res) {
-  return res.render('website/contact', {
-    title: 'Acerca de',
-    currentPage: 'contact',
-    description:
-      'Esta es una aplicación de ejemplo creada con Node.js, Express y EJS.'
-  });
-}
-
-export function players(req, res) {
-  return res.render('website/players', {
-    title: 'Acerca de',
-    currentPage: 'players',
-    description:
-      'Esta es una aplicación de ejemplo creada con Node.js, Express y EJS.'
-  });
-}
-
-export function signIn(req, res) {
-  return res.render('website/sign-in', {
-    title: 'Bienvenido',
-  });
-}
-
-// ---------------------------------------------------------------
-// Usuarios de prueba (temporal: luego se leen de la base de datos
-// y las contraseñas se guardan cifradas)
-// ---------------------------------------------------------------
-const USUARIOS = [
-  { id: 1, correo: 'admin@ulima.edu.pe',                  password: 'Coffee123', nombre: 'Administración',   rol: 'administrador' },
-  { id: 2, correo: 'encargado@ulima.edu.pe',              password: 'Coffee123', nombre: 'Encargado',        rol: 'local' },
-  { id: 3, correo: 'fabrizio.salazar@aloe.ulima.edu.pe',  password: 'Coffee123', nombre: 'Fabrizio Salazar', rol: 'comensal' }
-];
-
 // Vista principal según el rol (varias aún no existen: darán 404 hasta que se creen)
 const RUTA_POR_ROL = {
   administrador: '/admin',
-  local:         '/local/bandeja',
-  comensal:      '/locales'
+  local:         '/local',
+  comensal:      '/comensal/locales'
 };
 
 const MAX_INTENTOS = 5;
@@ -67,14 +27,184 @@ export function login(req, res) {
     title: 'Iniciar sesión',
     mensaje: null,
     detalle: null,
-    correo: ''
+    correo: req.flash('correo')[0] || ''   // viene relleno si acaba de crear su cuenta
   });
+}
+
+// ---------------------------------------------------------------
+// Crear cuenta de comensal (HU-1)
+// ---------------------------------------------------------------
+// Las mismas reglas que el JavaScript de registro.ejs, porque el navegador no es confiable.
+// Devuelve un objeto con un mensaje por cada campo que esté mal: { correo: '...', telefono: '...' }
+function validarRegistro(d) {
+  const errores = {};
+
+  validarNombres(errores, d.nombres, d.apellidos);
+
+  if (!d.correo) errores.correo = 'Ingresa tu correo institucional.';
+  else if (!d.correo.endsWith('@aloe.ulima.edu.pe') && !d.correo.endsWith('@ulima.edu.pe')) {
+    errores.correo = 'Debe terminar en @aloe.ulima.edu.pe o @ulima.edu.pe';
+  }
+  // Esta solo se puede revisar en el servidor: el navegador no conoce a los demás usuarios
+  else if (USUARIOS.some(u => u.correo === d.correo)) errores.correo = 'Ya existe una cuenta con este correo.';
+
+  validarPassword(errores, d.password, d.confirmar);
+  validarCelular(errores, d.telefono);
+
+  if (!d.terminos) errores.terminos = 'Debes aceptar los términos para continuar.';
+
+  return errores;
+}
+
+export function registro(req, res) {
+  return res.render('website/registro', {
+    title: 'Crear cuenta',
+    datos: {},
+    errores: {}
+  });
+}
+
+export function registrar(req, res) {
+  const body = req.body || {};   // en Express 5, si el formulario llega vacío req.body es undefined
+
+  // 1. Leer y limpiar lo que llegó del formulario
+  const datos = {
+    nombres:   (body.nombres || '').trim(),
+    apellidos: (body.apellidos || '').trim(),
+    correo:    (body.correo || '').trim().toLowerCase(),
+    telefono:  (body.telefono || '').replace(/\s/g, ''),
+    terminos:  body.terminos === '1'
+  };
+  const password  = body.password || '';
+  const confirmar = body.confirmar || '';
+
+  // 2. Validar en el servidor
+  const errores = validarRegistro({ ...datos, password, confirmar });
+
+  // 3. Si hay errores, se vuelve a mostrar el formulario con lo que escribió (sin las contraseñas)
+  if (Object.keys(errores).length > 0) {
+    return res.status(400).render('website/registro', {
+      title: 'Crear cuenta',
+      datos,
+      errores
+    });
+  }
+
+  // 4. Guardar al nuevo comensal (temporal: en la entrega 2 va a la base de datos con la contraseña cifrada)
+  USUARIOS.push({
+    id: USUARIOS.length + 1,
+    correo: datos.correo,
+    password,
+    nombre: `${datos.nombres} ${datos.apellidos}`,
+    nombres: datos.nombres,
+    apellidos: datos.apellidos,
+    telefono: datos.telefono,
+    rol: 'comensal'
+  });
+
+  // 5. Mandarlo al login con un mensaje de éxito y su correo ya escrito
+  req.flash('success', 'Tu cuenta fue creada. Ya puedes iniciar sesión.');
+  req.flash('correo', datos.correo);
+  return res.redirect('/login');
+}
+
+// ---------------------------------------------------------------
+// Registrar mi local (HU-1)
+// El local queda "pendiente" hasta que un administrador revise su RUC y ubicación.
+// ---------------------------------------------------------------
+const SEDES = ['Monterrico'];
+const RUC = /^(10|20)[0-9]{9}$/;                  // 11 dígitos: 10 (persona natural) o 20 (empresa)
+const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;      // algo@algo.algo
+
+function validarRegistroLocal(d) {
+  const errores = {};
+
+  if (!d.nombreComercial) errores.nombreComercial = 'Ingresa el nombre comercial.';
+  else if (d.nombreComercial.length < 3) errores.nombreComercial = 'Debe tener al menos 3 caracteres.';
+
+  if (!RUC.test(d.ruc)) errores.ruc = 'El RUC tiene 11 dígitos y empieza con 10 o 20.';
+  else if (USUARIOS.some(u => u.ruc === d.ruc)) errores.ruc = 'Ya hay un local registrado con este RUC.';
+
+  if (!SEDES.includes(d.sede)) errores.sede = 'Selecciona una sede.';
+
+  if (!d.ubicacion) errores.ubicacion = 'Indica dónde está el local dentro del campus.';
+
+  if (!d.correo) errores.correo = 'Ingresa un correo de contacto.';
+  else if (!CORREO.test(d.correo)) errores.correo = 'El correo no tiene un formato válido.';
+  else if (USUARIOS.some(u => u.correo === d.correo)) errores.correo = 'Ya existe una cuenta con este correo.';
+
+  validarCelular(errores, d.telefono);
+
+  validarPassword(errores, d.password, d.confirmar);
+
+  if (!d.autorizacion) errores.autorizacion = 'Debes declarar que cuentas con la autorización.';
+
+  return errores;
+}
+
+function vistaRegistroLocal(res, status, datos) {
+  return res.status(status).render('website/registro-local', {
+    title: 'Registrar mi local',
+    currentPage: 'registro-local',
+    sedes: SEDES,
+    datos: {},
+    errores: {},
+    enviado: false,
+    ...datos
+  });
+}
+
+export function registroLocal(req, res) {
+  return vistaRegistroLocal(res, 200, {});
+}
+
+export function registrarLocal(req, res) {
+  const body = req.body || {};
+
+  // 1. Leer y limpiar lo que llegó del formulario
+  const datos = {
+    nombreComercial: (body.nombreComercial || '').trim(),
+    ruc:             (body.ruc || '').replace(/\s/g, ''),
+    sede:            body.sede || '',
+    ubicacion:       (body.ubicacion || '').trim(),
+    correo:          (body.correo || '').trim().toLowerCase(),
+    telefono:        (body.telefono || '').replace(/\s/g, ''),
+    autorizacion:    body.autorizacion === '1'
+  };
+  const password  = body.password || '';
+  const confirmar = body.confirmar || '';
+
+  // 2. Validar en el servidor
+  const errores = validarRegistroLocal({ ...datos, password, confirmar });
+
+  // 3. Si hay errores, se vuelve a mostrar el formulario con lo que escribió (sin las contraseñas)
+  if (Object.keys(errores).length > 0) {
+    return vistaRegistroLocal(res, 400, { datos, errores });
+  }
+
+  // 4. Guardar el local como "pendiente" (temporal: en la entrega 2 va a la base de datos)
+  USUARIOS.push({
+    id: USUARIOS.length + 1,
+    correo: datos.correo,
+    password,
+    nombre: datos.nombreComercial,
+    rol: 'local',
+    estado: 'pendiente',
+    ruc: datos.ruc,
+    sede: datos.sede,
+    ubicacion: datos.ubicacion,
+    telefono: datos.telefono
+  });
+
+  // 5. Mostrar la confirmación "Solicitud enviada"
+  return vistaRegistroLocal(res, 201, { enviado: true, datos });
 }
 
 
 export async function ingresar(req, res) {
-  const correo = (req.body.correo || '').trim().toLowerCase();
-  const password = req.body.password || '';
+  const body = req.body || {};   // en Express 5, si el formulario llega vacío req.body es undefined
+  const correo = (body.correo || '').trim().toLowerCase();
+  const password = body.password || '';
 
   // Vuelve a mostrar el login con un mensaje de error
   const fallo = (status, mensaje, detalle = null) =>
@@ -116,6 +246,11 @@ export async function ingresar(req, res) {
     );
   }
 
+  // Un local recién registrado no entra hasta que el administrador lo habilite
+  if (usuario.estado === 'pendiente') {
+    return fallo(403, 'Tu local está en revisión.', 'Te avisaremos por correo cuando quede habilitado.');
+  }
+
   // 4. Credenciales correctas: se crea una sesión nueva
   req.session.regenerate((err) => {
     if (err) {
@@ -131,9 +266,10 @@ export async function ingresar(req, res) {
     };
     req.session.username = usuario.correo;
     req.session.role = usuario.rol;
+    req.session.versionSesion = usuario.versionSesion || 0;   // ver cambiarPassword en Mi cuenta
 
     // "Recordarme": la sesión dura 30 días
-    if (req.body.recordarme) {
+    if (body.recordarme) {
       req.session.cookie.maxAge = 30 * 24 * 60 * 60 * 1000;
     }
 
@@ -146,10 +282,129 @@ export async function ingresar(req, res) {
   });
 }
 
-export function resetPassword(req, res) {
-  return res.render('website/reset-password', {
-    title: 'Recuperar Contraseña',
+export function localesPublicos(req, res) {
+  // El comensal ya logueado ve la misma página en su panel (con carrito)
+  if (req.session.role === 'comensal') {
+    return res.redirect('/comensal' + req.originalUrl);
+  }
+
+  return res.render('website/locales', {
+    title: 'Locales'
   });
+}
+
+// ---------------------------------------------------------------
+// Recuperar contraseña (HU-1) · 3 pasos
+//   Paso 1: GET  /reset-password          → pide el correo
+//   Paso 2: POST /reset-password          → "Revisa tu correo" (se genera el enlace)
+//   Paso 3: GET  /reset-password/:token   → formulario de contraseña nueva
+//           POST /reset-password/:token   → guarda la contraseña nueva
+// ---------------------------------------------------------------
+const MINUTOS_ENLACE = 60;
+
+// Enlaces pendientes (temporal: en la entrega 2 van a la base de datos)
+// { 'a3f9...': { correo: 'mateo@aloe.ulima.edu.pe', expira: 1760000000000 } }
+const ENLACES_RECUPERACION = {};
+
+function vistaReset(res, status, datos) {
+  return res.status(status).render('website/reset-password', {
+    title: 'Recuperar contraseña',
+    paso: 1,
+    correo: '',
+    error: null,
+    enlaceDemo: null,
+    token: null,
+    errores: {},
+    ...datos
+  });
+}
+
+// Busca el enlace y comprueba que no haya expirado
+function enlaceValido(token) {
+  const enlace = ENLACES_RECUPERACION[token];
+  if (!enlace) return null;
+  if (Date.now() > enlace.expira) {
+    delete ENLACES_RECUPERACION[token];
+    return null;
+  }
+  return enlace;
+}
+
+// Paso 1
+export function resetPassword(req, res) {
+  return vistaReset(res, 200, {});
+}
+
+// Paso 1 → Paso 2
+export function enviarEnlace(req, res) {
+  const body = req.body || {};
+  const correo = (body.correo || '').trim().toLowerCase();
+
+  // 1. Validar el correo
+  let error = null;
+  if (!correo) error = 'Ingresa tu correo institucional.';
+  else if (!correo.endsWith('@aloe.ulima.edu.pe') && !correo.endsWith('@ulima.edu.pe')) {
+    error = 'Debe terminar en @aloe.ulima.edu.pe o @ulima.edu.pe';
+  }
+  if (error) {
+    return vistaReset(res, 400, { paso: 1, correo, error });
+  }
+
+  // 2. Si la cuenta existe, se genera un enlace secreto que vence en 60 minutos
+  let enlaceDemo = null;
+  const usuario = USUARIOS.find(u => u.correo === correo);
+  if (usuario) {
+    const token = crypto.randomBytes(24).toString('hex');
+    ENLACES_RECUPERACION[token] = { correo, expira: Date.now() + MINUTOS_ENLACE * 60 * 1000 };
+
+    // El proyecto no envía correos reales: el "correo" se simula en la consola del servidor
+    const enlace = `/reset-password/${token}`;
+    console.log(`[Correo simulado] Para: ${correo} · Enlace: ${enlace}`);
+    if (process.env.NODE_ENV !== 'production') enlaceDemo = enlace;
+  }
+
+  // 3. Se muestra "Revisa tu correo" exista o no la cuenta,
+  //    así nadie puede averiguar qué correos están registrados
+  return vistaReset(res, 200, { paso: 2, correo, enlaceDemo });
+}
+
+// Paso 3: abrir el enlace
+export function nuevaPassword(req, res) {
+  const enlace = enlaceValido(req.params.token);
+  if (!enlace) {
+    return vistaReset(res, 400, { paso: 'invalido' });
+  }
+  return vistaReset(res, 200, { paso: 3, token: req.params.token });
+}
+
+// Paso 3: guardar la contraseña nueva
+export function guardarPassword(req, res) {
+  const body = req.body || {};
+  const password  = body.password || '';
+  const confirmar = body.confirmar || '';
+  const token = req.params.token;
+
+  const enlace = enlaceValido(token);
+  if (!enlace) {
+    return vistaReset(res, 400, { paso: 'invalido' });
+  }
+
+  // Mismas reglas que en el registro
+  const errores = {};
+  validarPassword(errores, password, confirmar);
+
+  if (Object.keys(errores).length > 0) {
+    return vistaReset(res, 400, { paso: 3, token, errores });
+  }
+
+  // Se cambia la contraseña y el enlace deja de servir (solo se usa una vez)
+  const usuario = USUARIOS.find(u => u.correo === enlace.correo);
+  usuario.password = password;
+  delete ENLACES_RECUPERACION[token];
+
+  req.flash('success', 'Tu contraseña fue actualizada. Ya puedes iniciar sesión.');
+  req.flash('correo', enlace.correo);
+  return res.redirect('/login');
 }
 
 
@@ -163,7 +418,10 @@ export function logout(req, res) {
     // Limpia la cookie de sesión (opcional pero recomendado)
     res.clearCookie('connect.sid');
 
+    // Evita que el botón "atrás" muestre el panel desde caché
+    res.set('Cache-Control', 'no-store');
+
     // Redirige al login
-    res.redirect('/sign-in');
+    res.redirect('/login');
   });
 }

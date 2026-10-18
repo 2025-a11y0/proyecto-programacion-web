@@ -19,10 +19,10 @@
   const localActual = (typeof localActivo !== 'undefined') ? localActivo : localesNav[0];
 
   const tabs = [
-    { key: 'locales',        texto: 'Locales',             href: '/locales' },
-    { key: 'pedidos',        texto: 'Mis pedidos',         href: '/pedidos',        badge: cantPedidos },
-    { key: 'calificaciones', texto: 'Mis calificaciones',  href: '/calificaciones' },
-    { key: 'cuenta',         texto: 'Mi cuenta',           href: '/cuenta' }
+    { key: 'locales',        texto: 'Locales',             href: '/comensal/locales' },
+    { key: 'pedidos',        texto: 'Mis pedidos',         href: '/comensal/pedidos',        badge: cantPedidos },
+    { key: 'calificaciones', texto: 'Mis calificaciones',  href: '/comensal/calificaciones' },
+    { key: 'cuenta',         texto: 'Mi cuenta',           href: '/comensal/cuenta' }
   ];
 %>
 
@@ -31,7 +31,7 @@
   <!-- ============ Fila superior ============ -->
   <div class="cbn-top">
 
-    <a class="cbn-brand" href="/locales">
+    <a class="cbn-brand" href="/comensal/locales">
       <!-- aquí va el logo de CoffeeBreak -->
       <img src="/assets/img/CoffeeBreak.png" alt="CoffeeBreak" height="20" width="110">
     </a>
@@ -51,7 +51,7 @@
         <% localesNav.forEach(function (l) { %>
           <li>
             <a class="dropdown-item <%= l.id === localActual.id ? 'active' : '' %>"
-               href="/locales?local=<%= l.id %>">
+               href="/comensal/locales/<%= l.id %>">
               <%= l.nombre %>
             </a>
           </li>
@@ -60,7 +60,7 @@
     </div>
 
     <!-- Buscador -->
-    <form class="cbn-search" action="/locales" method="GET" role="search">
+    <form class="cbn-search" action="/comensal/locales" method="GET" role="search">
       <input
         type="search"
         name="q"
@@ -69,7 +69,7 @@
     </form>
 
     <!-- Carrito -->
-    <a href="/carrito" class="cbn-cart">
+    <a href="/comensal/carrito" class="cbn-cart">
       Carrito
       <% if (cantCarrito > 0) { %>
         <span class="cbn-cart-count"><%= cantCarrito %></span>
@@ -89,7 +89,7 @@
       </button>
 
       <ul class="dropdown-menu dropdown-menu-end cbn-menu">
-        <li><a class="dropdown-item" href="/cuenta">Mi cuenta</a></li>
+        <li><a class="dropdown-item" href="/comensal/cuenta">Mi cuenta</a></li>
         <li><hr class="dropdown-divider"></li>
         <li><a class="dropdown-item" href="/sign-out">Cerrar sesión</a></li>
       </ul>

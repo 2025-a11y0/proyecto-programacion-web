@@ -4,10 +4,10 @@
 <%
   // Datos de ejemplo: luego se reemplazan con el JSON semilla / base de datos
   const locales = [
-    { nombre: 'Cafetería Central',      ubicacion: 'Pabellón A',         abre: '07:00', cierra: '19:00', prep: 12, abierto: true  },
-    { nombre: 'Sanguchería pabellón E', ubicacion: 'Pabellón E',         abre: '08:00', cierra: '18:00', prep: 10, abierto: true  },
-    { nombre: 'Café de Biblioteca',     ubicacion: 'Biblioteca, piso 1', abre: '08:00', cierra: '20:00', prep: 6,  abierto: true  },
-    { nombre: 'Juguería La Fuente',     ubicacion: 'Patio central',      abre: '09:00', cierra: '18:00', prep: 8,  abierto: false }
+    { id: 1, nombre: 'Cafetería Central',      ubicacion: 'Pabellón A',         abre: '07:00', cierra: '19:00', prep: 12, abierto: true  },
+    { id: 2, nombre: 'Sanguchería pabellón E', ubicacion: 'Pabellón E',         abre: '08:00', cierra: '18:00', prep: 10, abierto: true  },
+    { id: 3, nombre: 'Café de Biblioteca',     ubicacion: 'Biblioteca, piso 1', abre: '08:00', cierra: '20:00', prep: 6,  abierto: true  },
+    { id: 4, nombre: 'Juguería La Fuente',     ubicacion: 'Patio central',      abre: '09:00', cierra: '18:00', prep: 8,  abierto: false }
   ];
   const productosPublicados = 18;
 %>
@@ -73,7 +73,7 @@
         <div class="col-6 col-lg-3">
 
           <!-- Toda la tarjeta es un enlace a la carta del local -->
-          <a href="/locales" class="cb-local <%= local.abierto ? '' : 'is-closed' %>">
+          <a href="/locales/<%= local.id %>" class="cb-local <%= local.abierto ? '' : 'is-closed' %>">
 
             <div class="cb-img-slot cb-local-img">
               <!-- aquí va la foto del local -->

@@ -1,4 +1,4 @@
-// src/components/Autocomplete.jsx
+// src/widgets/Autocomplete.jsx
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import axios from 'axios';
 import './Autocomplete.css';

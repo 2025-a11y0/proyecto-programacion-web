@@ -133,7 +133,6 @@ export default function bootstrap(app) {
   // Rutas Web
   app.use('/', websiteRoutes);
   app.use('/', adminRoutes);
-
   // Para SPA de React - Redirigir todas las rutas no encontradas al index.html
   /*
   app.get('/*', (req, res, next) => {

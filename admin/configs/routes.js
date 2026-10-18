@@ -1,22 +1,51 @@
 // admin/configs/routes.js
 import { Router } from 'express';
 import * as admins from '../controllers/admin_controllers.js';
-import * as nationApis from '../apis/nations_apis.js';
-import { redirectIfAuthenticated, requireAuth, soloLocal, soloRolAdmin} from '../../configs/middlewares.js'; 
+import * as locals from '../controllers/local_controllers.js';
+import * as comensales from '../controllers/comensal_controllers.js';
+import { requireAuth, soloLocal, soloRolAdmin, soloRolComensal } from '../../configs/middlewares.js';
 const router = Router();
+
+// Todas las URL del panel cargan la entrada React local.jsx.
+router.get([
+  "/local",
+  "/local/perfil",   
+  "/local/perfil/editar",
+  "/local/bandeja",
+  "/local/bandeja/:codigo",
+  "/local/entrega",
+  "/local/resumen",
+  "/local/carta",
+  "/local/carta/nuevo",
+  "/local/opciones",
+  "/local/agotados",
+  "/local/horario",
+  "/local/reseñas"
+], requireAuth, soloLocal, locals.perfilLocal);
+
+// Panel del comensal: todas las URL cargan la entrada React comensal.jsx.
+// Mantener sincronizado con src/routes/comensalRoutes.js
+router.get('/comensal', requireAuth, soloRolComensal, (req, res) => res.redirect('/comensal/locales'));
+router.get([
+  "/comensal/locales",
+  "/comensal/locales/:idLocal",
+  "/comensal/locales/:idLocal/productos/:idProducto",
+  "/comensal/carrito",
+  "/comensal/confirmar",
+  "/comensal/pedidos",
+  "/comensal/pedidos/historial",
+  "/comensal/pedidos/:codigo",
+  "/comensal/pedidos/:codigo/calificar",
+  "/comensal/calificaciones"
+], requireAuth, soloRolComensal, comensales.panelComensal);
+
+// Mi cuenta (EJS con formularios, no React)
+router.get('/comensal/cuenta', requireAuth, soloRolComensal, comensales.cuenta);
+router.post('/comensal/cuenta/datos', requireAuth, soloRolComensal, comensales.guardarDatos);
+router.post('/comensal/cuenta/password', requireAuth, soloRolComensal, comensales.cambiarPassword);
+
 
 // react views
 router.get('/admin', soloRolAdmin, admins.home);
-router.get('/admin/players', soloRolAdmin, admins.home);
-router.get('/admin/teams', soloRolAdmin, admins.home);
-router.get('/admin/leagues', soloRolAdmin, admins.home);
-router.get('/admin/nations', soloRolAdmin, admins.home);
-router.get('/admin/catalogs', soloRolAdmin, admins.home);
-// api nations
-router.get('/api/v1/nations', nationApis.listNations);
-router.get('/api/v1/nations/:id', nationApis.getNationById);
-router.post('/api/v1/nations', nationApis.createNation);
-router.put('/api/v1/nations/:id', nationApis.updateNation);
-router.delete('/api/v1/nations/:id', nationApis.deleteNation);
 
 export default router;

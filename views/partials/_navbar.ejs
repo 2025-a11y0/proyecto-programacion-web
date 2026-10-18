@@ -29,7 +29,7 @@
           <a class="nav-link cb-navlink" href="/#como-funciona">Cómo funciona</a>
         </li>
         <li class="nav-item">
-          <a class="nav-link cb-navlink" href="/registro-local">Registrar mi local</a>
+          <a class="nav-link cb-navlink <%= (typeof currentPage !== "undefined" && currentPage === "registro-local") ? "is-active" : "" %>" href="/registro-local">Registrar mi local</a>
         </li>
       </ul>
 

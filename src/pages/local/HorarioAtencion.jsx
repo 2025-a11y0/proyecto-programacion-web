@@ -1,19 +1,9 @@
 // src/pages/local/HorarioAtencion.jsx
 import React, { useState } from 'react';
+import { useHorario, guardarHorario } from '../../data/horarioLocal';
 
 const PASO = 30; // minutos entre franjas
 const FORMATO = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-// Horario "guardado" (luego vendrá del backend)
-const HORARIO_INICIAL = [
-  { dia: 'Lunes',     abierto: true,  apertura: '07:00', cierre: '19:00' },
-  { dia: 'Martes',    abierto: true,  apertura: '07:00', cierre: '19:00' },
-  { dia: 'Miércoles', abierto: true,  apertura: '07:00', cierre: '19:00' },
-  { dia: 'Jueves',    abierto: true,  apertura: '07:00', cierre: '19:00' },
-  { dia: 'Viernes',   abierto: true,  apertura: '07:00', cierre: '19:00' },
-  { dia: 'Sábado',    abierto: true,  apertura: '08:00', cierre: '13:00' },
-  { dia: 'Domingo',   abierto: false, apertura: '08:00', cierre: '13:00' },
-];
 
 /* ---------- utilidades de hora ---------- */
 const aMinutos = (h) => {
@@ -71,8 +61,8 @@ function CampoHora({ valor, deshabilitado, cambiado, error, onChange, onFocus })
 
 /* ---------- pantalla ---------- */
 export default function HorarioAtencion() {
-  const [guardado, setGuardado] = useState(copiar(HORARIO_INICIAL));
-  const [dias, setDias] = useState(copiar(HORARIO_INICIAL));
+  const guardado = useHorario(); // horario guardado (compartido, no se pierde al cambiar de pestaña)
+  const [dias, setDias] = useState(() => copiar(guardado)); // lo que estás editando
   const [diaVista, setDiaVista] = useState(4); // Viernes
   const [guardadoOk, setGuardadoOk] = useState(false);
 
@@ -91,8 +81,7 @@ export default function HorarioAtencion() {
   };
 
   const guardar = () => {
-    console.log('Horario a guardar:', dias); // aquí irá el fetch al backend
-    setGuardado(copiar(dias));
+    guardarHorario(dias); // aquí irá el fetch al backend
     setGuardadoOk(true);
   };
 

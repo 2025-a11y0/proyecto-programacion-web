@@ -2,7 +2,7 @@
 import { Router } from 'express';
 import * as api from './apis.js';
 import * as controller from './controllers.js';
-import { requireAuth, redirecionarSiLogueado } from '../configs/middlewares.js'; 
+import { redirecionarSiLogueado } from '../configs/middlewares.js';
 
 const router = Router();
 
@@ -24,7 +24,7 @@ router.get([
   '/locales/:idLocal',
   '/locales/:idLocal/productos/:idProducto'
 ], controller.localesPublicos);
-router.get('/sign-out', requireAuth, controller.logout);
+router.get('/sign-out', controller.logout);
 router.get('/api/v1/sessions', api.sessionInfo);
 
 export default router;

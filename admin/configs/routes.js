@@ -17,10 +17,11 @@ router.get([
   "/local/resumen",
   "/local/carta",
   "/local/carta/nuevo",
+  "/local/carta/:id/editar",
   "/local/opciones",
   "/local/agotados",
   "/local/horario",
-  "/local/reseñas"
+  "/local/resenas"
 ], requireAuth, soloLocal, locals.perfilLocal);
 
 // Panel del comensal: todas las URL cargan la entrada React comensal.jsx.

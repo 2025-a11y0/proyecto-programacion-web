@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom';
 import NavbarLocal from '../partials/NavbarLocal';
 import SidebarLocal from '../partials/SidebarLocal';
 import FooterLocal from '../partials/FooterLocal';
+import Avisos from '../widgets/Avisos';
 
 export default function LocalLayout() {
   return (
@@ -15,6 +16,7 @@ export default function LocalLayout() {
         </main>
       </div>
       <FooterLocal />
+      <Avisos />
     </div>
   );
 }

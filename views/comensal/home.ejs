@@ -2,4 +2,4 @@
 <%- layout('layouts/comensal') %>
 
 <!-- React (src/entries/comensal/comensal.jsx) toma el control de esta sección -->
-<div id="root"></div>
+<div id="root" data-usuario-id="<%= user.id %>" data-usuario-nombre="<%= user.nombre || '' %>" data-usuario-telefono="<%= user.telefono || '' %>" data-usuario-email="<%= user.correo || '' %>"></div>

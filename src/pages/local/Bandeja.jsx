@@ -3,10 +3,14 @@ import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ModalRechazo from '../../widgets/ModalRechazo';
 import EstadoVacio from '../../widgets/EstadoVacio';
+import ModalConfirmar from '../../widgets/ModalConfirmar';
+import { mostrarAviso } from '../../widgets/Avisos';
 import {
   usePedidos, acciones, soles, totalPedido, minutosHasta, nombreCorto,
-  ESTADOS, FECHA, HORA_ACTUAL, RUTAS,
+  ESTADOS, hoyLocal, horaActual, RUTAS,
 } from '../../data/pedidosTienda';
+import { useEstadoLocal, useLocalActivo } from '../../data/estadoLocal';
+
 
 const COLUMNAS = [
   { id: 'recibido', titulo: 'RECIBIDOS', tono: 'info' },
@@ -17,8 +21,9 @@ const COLUMNAS = [
 const ACTIVOS = ['recibido', 'preparacion', 'listo'];
 const txtItems = (p) => `${p.items.length} ${p.items.length === 1 ? 'ítem' : 'ítems'}`;
 const porRecojo = (a, b) => a.recojo.localeCompare(b.recojo) || a.codigo.localeCompare(b.codigo);
+const normalizar = texto => texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-function PedidoCard({ p, agrupar, onVer, onRechazar, onEntregar }) {
+function PedidoCard({ p, agrupar, onVer, onRechazar, onEntregar, onPreparar, onListo }) {
   const notas = p.items.filter((i) => i.nota).length;
   let derecha = p.recojo;
   let linea1 = `${txtItems(p)} · ${soles(totalPedido(p))}`;
@@ -44,13 +49,13 @@ function PedidoCard({ p, agrupar, onVer, onRechazar, onEntregar }) {
 
       {p.estado === 'recibido' && (
         <div className="bd-card-acc">
-          <button type="button" className="ped-btn primary" onClick={() => acciones.preparar(p.codigo)}>Preparar</button>
+          <button type="button" className="ped-btn primary" onClick={() => onPreparar(p.codigo)}>Preparar</button>
           <button type="button" className="ped-btn sm" onClick={() => onRechazar(p.codigo)}>Rechazar</button>
         </div>
       )}
       {p.estado === 'preparacion' && (
         <div className="bd-card-acc">
-          <button type="button" className="ped-btn green" onClick={() => acciones.marcarListo(p.codigo)}>Marcar listo</button>
+          <button type="button" className="ped-btn green" onClick={() => onListo(p.codigo)}>Marcar listo</button>
         </div>
       )}
       {p.estado === 'listo' && (
@@ -63,12 +68,25 @@ function PedidoCard({ p, agrupar, onVer, onRechazar, onEntregar }) {
 }
 
 export default function BandejaDia() {
+  const idLocal = useLocalActivo();
+  const estadoLocal = useEstadoLocal(idLocal);
   const navigate = useNavigate();
-  const pedidos = usePedidos();
+  const todos = usePedidos();
+  const fechaHoy = hoyLocal();
+  const [busqueda, setBusqueda] = useState('');
+  const pedidosDia = todos.filter(p => p.idLocal === idLocal && p.fecha === fechaHoy
+    && ['recibido', 'preparacion', 'listo', 'entregado', 'vencido'].includes(p.estado));
+  const textoBuscado = normalizar(busqueda.trim());
+  const pedidos = textoBuscado
+    ? pedidosDia.filter(p => normalizar(`${p.codigo} ${p.comensal}`).includes(textoBuscado))
+    : pedidosDia;
   const [agrupar, setAgrupar] = useState('estado');
   const [aRechazar, setARechazar] = useState(null);
+  const [confirmar, setConfirmar] = useState(null); // { titulo, texto, boton, peligro, onSi }
 
   const vencidos = pedidos.filter((p) => p.estado === 'vencido');
+  const proximos = pedidosDia.filter(p => ACTIVOS.includes(p.estado)
+    && minutosHasta(p.recojo) >= 0 && minutosHasta(p.recojo) <= 15);
   const enCola = pedidos.filter((p) => ACTIVOS.includes(p.estado)).length;
   const sinActivos = enCola === 0 && vencidos.length === 0; // nada que atender ahora
   const entregados = pedidos.filter((p) => p.estado === 'entregado').sort(porRecojo);
@@ -86,6 +104,43 @@ export default function BandejaDia() {
   const ver = (codigo) => navigate(`${RUTAS.bandeja}/${codigo}`);
   const entregar = (codigo) => navigate(`${RUTAS.entrega}?codigo=${codigo}`);
 
+  /* ---------- acciones con aviso ---------- */
+  const preparar = (codigo) => {
+    acciones.preparar(codigo);
+    mostrarAviso(`${codigo} pasó a «En preparación».`);
+  };
+  const marcarListo = (codigo) => {
+    acciones.marcarListo(codigo);
+    mostrarAviso(`${codigo} está listo para recoger.`);
+  };
+  const rechazar = (codigo, motivo, detalle) => {
+    acciones.rechazar(codigo, motivo, detalle);
+    mostrarAviso(`${codigo} fue rechazado. El comensal verá el motivo.`);
+  };
+  // Acciones que cierran el pedido: piden confirmación antes de ejecutarse
+  const entregarIgual = (p) => setConfirmar({
+    titulo: `Entregar ${p.codigo} igual`,
+    texto: `El recojo era a las ${p.recojo}. Confirma que el comensal está en el mostrador: el pedido quedará como entregado.`,
+    boton: 'Entregar igual',
+    onSi: () => {
+      acciones.entregar(p.codigo);
+      mostrarAviso(`${p.codigo} entregado a ${nombreCorto(p.comensal)}.`);
+    },
+  });
+  const noRecogido = (p) => setConfirmar({
+    titulo: `Marcar ${p.codigo} como no recogido`,
+    texto: 'El pedido se cerrará y quedará registrado como no recogido. Esta acción no se puede deshacer.',
+    boton: 'No recogido',
+    peligro: true,
+    onSi: () => {
+      acciones.noRecogido(p.codigo);
+      mostrarAviso(`${p.codigo} quedó como no recogido.`);
+    },
+  });
+
+  // props comunes de las tarjetas
+  const handlers = { onVer: ver, onRechazar: setARechazar, onEntregar: entregar, onPreparar: preparar, onListo: marcarListo };
+
   return (
     <section>
       <header className="page-head">
@@ -93,10 +148,21 @@ export default function BandejaDia() {
           <p className="crumb">Atención › Bandeja del día</p>
           <h1 className="page-title">Bandeja del día</h1>
           <p className="page-sub">
-            {FECHA} · {pedidos.length} pedidos de la jornada · {enCola} en cola · hora actual {HORA_ACTUAL}
+            {fechaHoy.split('-').reverse().join('/')} · {pedidosDia.length} pedidos de la jornada · {pedidosDia.filter(p => ACTIVOS.includes(p.estado)).length} en cola · hora actual {horaActual()}
           </p>
         </div>
+        {estadoLocal !== 'abierto' && (
+       <p className="bd-alerta" role="status">
+          <strong>!</strong>
+          {estadoLocal === 'suspendido'
+            ? 'La recepción está suspendida: no entrarán pedidos nuevos, pero los ya aceptados siguen aquí.'
+            : 'El local figura como cerrado: no entrarán pedidos nuevos.'}
+        </p>
+)}
         <div className="page-actions">
+          <label className="sr-only" htmlFor="bd-buscar">Buscar pedido</label>
+          <input id="bd-buscar" className="bd-select" type="search" value={busqueda}
+            placeholder="Código o comensal" onChange={e => setBusqueda(e.target.value)} />
           <label className="sr-only" htmlFor="bd-agrupar">Agrupar por</label>
           <select id="bd-agrupar" className="bd-select" value={agrupar} onChange={(e) => setAgrupar(e.target.value)}>
             <option value="estado">Agrupar por: estado</option>
@@ -107,6 +173,10 @@ export default function BandejaDia() {
           </button>
         </div>
       </header>
+
+      {proximos.length > 0 && <p className="bd-alerta" role="status">
+        <strong>!</strong> {proximos.length} {proximos.length === 1 ? 'pedido tiene' : 'pedidos tienen'} su hora de recojo en los próximos 15 minutos.
+      </p>}
 
       {vencidos.length > 0 && (
         <div className="bd-vencidos">
@@ -123,8 +193,8 @@ export default function BandejaDia() {
                 </header>
                 <p className="bd-linea">Recojo {p.recojo} · {txtItems(p)} · {soles(totalPedido(p))}</p>
                 <div className="bd-card-acc">
-                  <button type="button" className="ped-btn dark" onClick={() => acciones.entregar(p.codigo)}>Entregar igual</button>
-                  <button type="button" className="ped-btn danger sm" onClick={() => acciones.noRecogido(p.codigo)}>No recogido</button>
+                  <button type="button" className="ped-btn dark" onClick={() => entregarIgual(p)}>Entregar igual</button>
+                  <button type="button" className="ped-btn danger sm" onClick={() => noRecogido(p)}>No recogido</button>
                 </div>
               </article>
             ))}
@@ -135,11 +205,11 @@ export default function BandejaDia() {
       {sinActivos ? (
         <>
           <EstadoVacio
-            titulo="Sin pedidos por ahora"
-            texto="Cuando llegue un pedido aparecerá aquí ordenado por su hora de recojo."
+            titulo={busqueda && !pedidos.length ? 'Sin resultados' : 'Sin pedidos por atender'}
+            texto={busqueda && !pedidos.length ? 'Prueba otro código o nombre de comensal.' : 'Cuando llegue un pedido aparecerá aquí ordenado por su hora de recojo.'}
             accion={(
-              <button type="button" className="ped-btn pill" onClick={() => navigate(RUTAS.carta)}>
-                Revisar mi carta
+              <button type="button" className="ped-btn pill" onClick={() => busqueda ? setBusqueda('') : navigate(RUTAS.carta)}>
+                {busqueda ? 'Limpiar búsqueda' : 'Revisar mi carta'}
               </button>
             )}
           />
@@ -150,8 +220,7 @@ export default function BandejaDia() {
                   <span>ENTREGADOS</span><span>{entregados.length}</span>
                 </div>
                 {entregados.map((p) => (
-                  <PedidoCard key={p.codigo} p={p} agrupar="estado"
-                    onVer={ver} onRechazar={setARechazar} onEntregar={entregar} />
+                  <PedidoCard key={p.codigo} p={p} agrupar="estado" {...handlers} />
                 ))}
               </div>
             </div>
@@ -166,8 +235,7 @@ export default function BandejaDia() {
               </div>
               {col.items.length === 0 && <p className="bd-col-vacia">Sin pedidos</p>}
               {col.items.map((p) => (
-                <PedidoCard key={p.codigo} p={p} agrupar={agrupar}
-                  onVer={ver} onRechazar={setARechazar} onEntregar={entregar} />
+                <PedidoCard key={p.codigo} p={p} agrupar={agrupar} {...handlers} />
               ))}
             </div>
           ))}
@@ -178,10 +246,20 @@ export default function BandejaDia() {
         <ModalRechazo
           codigo={aRechazar}
           onCancelar={() => setARechazar(null)}
-          onConfirmar={(motivo, detalle) => { acciones.rechazar(aRechazar, motivo, detalle); setARechazar(null); }}
+          onConfirmar={(motivo, detalle) => { rechazar(aRechazar, motivo, detalle); setARechazar(null); }}
+        />
+      )}
+
+      {confirmar && (
+        <ModalConfirmar
+          titulo={confirmar.titulo}
+          texto={confirmar.texto}
+          boton={confirmar.boton}
+          peligro={confirmar.peligro}
+          onCancelar={() => setConfirmar(null)}
+          onConfirmar={() => { confirmar.onSi(); setConfirmar(null); }}
         />
       )}
     </section>
   );
 }
-

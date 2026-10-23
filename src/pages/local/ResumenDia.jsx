@@ -1,33 +1,39 @@
 // src/pages/local/ResumenDia.jsx
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { usePedidos, soles, totalPedido, ESTADOS, FECHA_ISO, RUTAS } from '../../data/pedidosTienda';
+import { usePedidos, soles, totalPedido, ESTADOS, hoyLocal, RUTAS } from '../../data/pedidosTienda';
+import { useLocalActivo } from '../../data/estadoLocal';
+import { usePerfilesLocales } from '../../data/perfilLocal';
+import { mostrarAviso } from '../../widgets/Avisos';
 
 const POR_PAGINA = 7;
 const fechaLarga = (iso) => iso.split('-').reverse().join('/');
 
 export default function ResumenDia() {
   const navigate = useNavigate();
+  const idLocal = useLocalActivo();
+  const perfiles = usePerfilesLocales();
   const todos = usePedidos();
-  const [fecha, setFecha] = useState(FECHA_ISO);
+  const [fecha, setFecha] = useState(hoyLocal);
   const [pagina, setPagina] = useState(1);
 
-  // Solo hay datos de prueba para el 15/09/2026.
   const pedidos = useMemo(
-    () => (fecha === FECHA_ISO ? [...todos].sort((a, b) => a.codigo.localeCompare(b.codigo)) : []),
-    [todos, fecha],
+    () => todos.filter(p => p.idLocal === idLocal && p.fecha === fecha)
+      .sort((a, b) => a.codigo.localeCompare(b.codigo)),
+    [todos, fecha, idLocal],
   );
 
   const k = useMemo(() => {
     const entregados = pedidos.filter((p) => p.estado === 'entregado');
     const rechazados = pedidos.filter((p) => p.estado === 'rechazado').length;
+    const cancelados = pedidos.filter((p) => p.estado === 'cancelado').length;
     const noRec = pedidos.filter((p) => p.estado === 'no_recogido').length;
     const total = entregados.reduce((s, p) => s + totalPedido(p), 0);
     const franjas = {};
     pedidos.forEach((p) => { franjas[p.recojo] = (franjas[p.recojo] || 0) + 1; });
     const top = Object.entries(franjas).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
     return {
-      recibidos: pedidos.length, atendidos: entregados.length, rechazados, noRec, total,
+      recibidos: pedidos.length, atendidos: entregados.length, rechazados, cancelados, noRec, total,
       ticket: entregados.length ? total / entregados.length : 0, franja: top ? top[0] : '—',
     };
   }, [pedidos]);
@@ -45,6 +51,7 @@ export default function ResumenDia() {
     const a = document.createElement('a');
     a.href = url; a.download = `resumen-${fecha}.csv`; a.click();
     URL.revokeObjectURL(url);
+    mostrarAviso(`Se descargó resumen-${fecha}.csv.`);
   };
 
   return (
@@ -53,12 +60,12 @@ export default function ResumenDia() {
         <div>
           <p className="crumb">Atención › Resumen del día</p>
           <h1 className="page-title">Resumen del día</h1>
-          <p className="page-sub">Cafetería Central · {fechaLarga(fecha)}</p>
+          <p className="page-sub">{perfiles[idLocal]?.nombre || 'Local'} · {fechaLarga(fecha)}</p>
         </div>
         <div className="page-actions">
           <label className="rd-fecha">
             <span>Fecha:</span>
-            <input type="date" value={fecha} onChange={(e) => { setFecha(e.target.value || FECHA_ISO); setPagina(1); }} />
+            <input type="date" value={fecha} onChange={(e) => { setFecha(e.target.value || hoyLocal()); setPagina(1); }} />
           </label>
           <button type="button" className="ped-btn danger-line pill" onClick={exportar} disabled={!pedidos.length}>Exportar listado</button>
         </div>
@@ -66,7 +73,7 @@ export default function ResumenDia() {
 
       <div className="rd-kpis">
         <div className="card rd-kpi"><p className="rd-kpi-label">PEDIDOS ATENDIDOS</p><p className="rd-kpi-valor">{k.atendidos}</p><p className="rd-kpi-sub">de {k.recibidos} recibidos</p></div>
-        <div className="card rd-kpi"><p className="rd-kpi-label">CANCELADOS O RECHAZADOS</p><p className="rd-kpi-valor rojo">{k.rechazados + k.noRec}</p><p className="rd-kpi-sub">{k.rechazados} por el local · {k.noRec} no recogidos</p></div>
+        <div className="card rd-kpi"><p className="rd-kpi-label">CANCELADOS O RECHAZADOS</p><p className="rd-kpi-valor rojo">{k.cancelados + k.rechazados}</p><p className="rd-kpi-sub">{k.cancelados} cancelados · {k.rechazados} rechazados · {k.noRec} no recogidos</p></div>
         <div className="card rd-kpi"><p className="rd-kpi-label">TOTAL VENDIDO</p><p className="rd-kpi-valor verde">{soles(k.total)}</p><p className="rd-kpi-sub">cobrado en el mostrador</p></div>
         <div className="card rd-kpi"><p className="rd-kpi-label">TICKET PROMEDIO</p><p className="rd-kpi-valor">{soles(k.ticket)}</p><p className="rd-kpi-sub">franja más activa: {k.franja}</p></div>
       </div>

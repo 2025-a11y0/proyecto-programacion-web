@@ -3,13 +3,15 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   usePedidos, acciones, soles, totalPedido, nombreCorto,
-  FECHA, HORA_ACTUAL, RUTAS,
+  hoyLocal, horaActual, RUTAS,
 } from '../../data/pedidosTienda';
+import { useLocalActivo } from '../../data/estadoLocal';
 
 export default function EntregaCodigo() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const pedidos = usePedidos();
+  const idLocal = useLocalActivo();
+  const pedidos = usePedidos().filter(p => p.idLocal === idLocal && p.fecha === hoyLocal());
   const [texto, setTexto] = useState(params.get('codigo') || '');
   const [consulta, setConsulta] = useState(null); // { codigo } | { error }
   const [exito, setExito] = useState(null);
@@ -40,7 +42,7 @@ export default function EntregaCodigo() {
 
   const entregar = () => {
     acciones.entregar(pedido.codigo);
-    setExito(`${pedido.codigo} entregado a ${nombreCorto(pedido.comensal)} a las ${HORA_ACTUAL}.`);
+    setExito(`${pedido.codigo} entregado a ${nombreCorto(pedido.comensal)} a las ${horaActual()}.`);
     setConsulta(null);
     setTexto('');
   };
@@ -81,7 +83,7 @@ export default function EntregaCodigo() {
             </div>
           ))}
           <div className="ec-pie">
-            <span>Cobrar en el mostrador · recojo {pedido.recojo} del {FECHA}</span>
+            <span>Cobrar en el mostrador · recojo {pedido.recojo} del {hoyLocal().split('-').reverse().join('/')}</span>
             <strong className="ec-total">{soles(totalPedido(pedido))}</strong>
           </div>
           <button type="button" className="ped-btn green block" onClick={entregar}>Marcar como entregado</button>
@@ -102,9 +104,9 @@ export default function EntregaCodigo() {
         </div>
       )}
 
-      {pedido && ['rechazado', 'no_recogido'].includes(pedido.estado) && (
+      {pedido && ['rechazado', 'cancelado', 'no_recogido'].includes(pedido.estado) && (
         <div className="ec-msg gris">
-          <p>Este pedido fue {pedido.estado === 'rechazado' ? 'rechazado' : 'marcado como no recogido'} y no se puede entregar.</p>
+          <p>Este pedido fue {pedido.estado === 'rechazado' ? 'rechazado' : pedido.estado === 'cancelado' ? 'cancelado' : 'marcado como no recogido'} y no se puede entregar.</p>
           <button type="button" className="ped-btn danger-line block" onClick={verDetalle}>Ver detalle del pedido</button>
         </div>
       )}

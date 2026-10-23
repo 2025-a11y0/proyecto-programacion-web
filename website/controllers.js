@@ -228,7 +228,7 @@ export async function ingresar(req, res) {
   }
 
   // 3. Buscar al usuario
-  const usuario = USUARIOS.find(u => u.correo === correo && u.password === password);
+  const usuario = USUARIOS.find(u => (u.correo === correo || u.usuario === correo) && u.password === password);
 
   if (!usuario) {
     req.session.intentosLogin = (req.session.intentosLogin || 0) + 1;

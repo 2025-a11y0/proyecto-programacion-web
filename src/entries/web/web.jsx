@@ -1,19 +1,24 @@
-// src/entries/web/web.jsx
-import React from 'react'
-import ReactDOM from 'react-dom/client'
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+// src\entries\web\web.jsx
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import 'bootstrap/dist/css/bootstrap.min.css';
+import '@fortawesome/fontawesome-free/css/all.min.css';
+import 'bootstrap/dist/js/bootstrap.bundle.min.js';
+import './catalogo.css';
+import './web.css';
+import ListadoLocales from '../../pages/comensal/ListaLocales';
+import CartaLocal from '../../pages/comensal/CartaLocal';
+import DetalleProducto from '../../pages/comensal/DetalleProducto';
+import { MarcoCatalogo } from '../../widgets/Catalogo';
 import SeccionPendiente from '../../pages/web/SeccionPendiente'
 import { SECCIONES_WEB } from '../../routes/webRoutes'
-
-import 'bootstrap/dist/css/bootstrap.min.css'
-import '@fortawesome/fontawesome-free/css/all.min.css'
-import 'bootstrap/dist/js/bootstrap.bundle.min.js'
-import './web.css'
 
 // Pantallas ya construidas: { idDeLaSeccion: <Componente /> }.
 // Las que no estén aquí muestran SeccionPendiente.
 // Ejemplo: locales: <ListadoLocales soloLectura />,
 const PANTALLAS = {
+  locales: <ListadoLocales publico />, carta: <CartaLocal publico />, producto: <DetalleProducto publico />,
 };
 
 function NotFound() {
@@ -30,9 +35,10 @@ function NotFound() {
   )
 }
 
-function App() {
+export function App() {
   return (
     <Routes>
+      <Route element={<MarcoCatalogo />}>
       {SECCIONES_WEB.map(item => (
         <Route
           key={item.id}
@@ -41,18 +47,12 @@ function App() {
         />
       ))}
       <Route path="*" element={<NotFound />} />
+      </Route>
     </Routes>
   )
 }
 
-const container = document.getElementById('root')
-
+const container = typeof document !== 'undefined' ? document.getElementById('root') : null;
 if (container) {
-  ReactDOM.createRoot(container).render(
-    <React.StrictMode>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
-    </React.StrictMode>
-  )
+  ReactDOM.createRoot(container).render(<React.StrictMode><BrowserRouter><App /></BrowserRouter></React.StrictMode>);
 }

@@ -14,7 +14,8 @@
   const localesNav = (typeof localesActivos !== 'undefined') ? localesActivos : [
     { id: 1, nombre: 'Cafetería Central' },
     { id: 2, nombre: 'Sanguchería pabellón E' },
-    { id: 3, nombre: 'Café de Biblioteca' }
+    { id: 3, nombre: 'Café de Biblioteca' },
+    { id: 4, nombre: 'Juguería La Fuente' }
   ];
   const localActual = (typeof localActivo !== 'undefined') ? localActivo : localesNav[0];
 
@@ -44,7 +45,7 @@
         data-bs-toggle="dropdown"
         aria-expanded="false"
         aria-label="Cambiar local activo">
-        <%= localActual.nombre %>
+        <span id="hu3-local-activo"></span>
       </button>
 
       <ul class="dropdown-menu cbn-menu">
@@ -71,9 +72,7 @@
     <!-- Carrito -->
     <a href="/comensal/carrito" class="cbn-cart">
       Carrito
-      <% if (cantCarrito > 0) { %>
-        <span class="cbn-cart-count"><%= cantCarrito %></span>
-      <% } %>
+      <span id="hu3-carrito-contador"></span>
     </a>
 
     <!-- Menú de la cuenta -->

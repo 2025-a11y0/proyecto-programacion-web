@@ -1,9 +1,9 @@
 // src/data/pedidosTienda.js
-// Store en memoria con los pedidos del día (datos de prueba) + acciones.
-// Todas las pantallas de la H5 leen y escriben aquí, así el flujo completo
-// (preparar → listo → entregar → resumen) funciona sin backend.
-// Cuando exista la API, solo hay que reemplazar el cuerpo de `acciones` y de `pedidos`.
+// Pedidos de ejemplo de HU-5 y pedidos reales de la demostración de HU-4.
+// Ambas vistas comparten los pedidos nuevos mediante el almacenamiento del navegador.
 import { useSyncExternalStore } from 'react';
+import { actualizarEstadoPedido, leerTodosPedidos, suscribirPedidos } from './pedidosComensal';
+import { useLocalActivo } from './estadoLocal';
 
 /* ---- Constantes que conviene tener en un solo lugar ---- */
 // Ajusta estas rutas si en src/routes/localRoutes.js se llaman distinto.
@@ -13,16 +13,20 @@ export const RUTAS = {
   resumen: '/local/resumen',
   carta: '/local/carta',
 };
-export const FECHA = '15/09/2026';
-export const FECHA_ISO = '2026-09-15';
-export const HORA_ACTUAL = '11:24'; // fija para que la demo coincida con el mockup
+export const fechaLocal = fecha => {
+  const dia = new Date(fecha);
+  return `${dia.getFullYear()}-${String(dia.getMonth() + 1).padStart(2, '0')}-${String(dia.getDate()).padStart(2, '0')}`;
+};
+export const horaActual = () => new Date().toTimeString().slice(0, 5);
+export const hoyLocal = () => fechaLocal(new Date());
 
 export const ESTADOS = {
   recibido: 'Recibido',
   preparacion: 'En preparación',
-  listo: 'Listo',
+  listo: 'Listo para recoger',
   entregado: 'Entregado',
   rechazado: 'Rechazado',
+  cancelado: 'Cancelado',
   no_recogido: 'No recogido',
   vencido: 'Vencido',
 };
@@ -39,7 +43,7 @@ export const soles = (n) => `S/ ${Number(n).toFixed(2)}`;
 export const totalPedido = (p) => p.items.reduce((s, i) => s + i.importe, 0);
 export const nombreCorto = (n) => n.split(' ').slice(0, 2).join(' ');
 const aMin = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
-export const minutosHasta = (hhmm) => aMin(hhmm) - aMin(HORA_ACTUAL);
+export const minutosHasta = (hhmm) => aMin(hhmm) - aMin(horaActual());
 const ORDEN = ['recibido', 'preparacion', 'listo', 'entregado'];
 // Último paso del avance que tiene hora registrada (0..3)
 export const nivel = (p) => ORDEN.reduce((n, k, i) => (p.historial[k] ? i : n), 0);
@@ -49,7 +53,7 @@ const it = (cant, nombre, opciones, importe, nota) => ({ cant, nombre, opciones,
 const c = (comensal, telefono, email, pedidosTotal, noRecogidos) =>
   ({ comensal, telefono, email, pedidosTotal, noRecogidos });
 
-let pedidos = [
+let pedidosSemilla = [
   { codigo: 'PED-4842', ...c('Mateo Rojas Ibáñez', '987 654 321', 'mateo.rojas@aloe.ulima.edu.pe', 24, 0),
     recojo: '11:30', estado: 'recibido', historial: { recibido: '11:20' },
     items: [it(2, 'Menú ejecutivo', 'Entrada del día · sin ají', 28), it(1, 'Agua mineral', 'Sin gas', 4), it(1, 'Brownie', '', 4)] },
@@ -87,37 +91,87 @@ let pedidos = [
   { codigo: 'PED-4795', ...c('Valeria Quispe Mena', '955 667 201', 'valeria.quispe@aloe.ulima.edu.pe', 5, 0),
     recojo: '10:30', estado: 'vencido', vencidoMin: 18, historial: { recibido: '10:10', preparacion: '10:15', listo: '10:28' },
     items: [it(1, 'Tequeños', 'x6', 5)] },
-];
+].map(pedido => ({ ...pedido, idLocal: 1, fecha: '2026-09-15' }));
+
+export function estadoEnLocal(pedido, ahora = new Date()) {
+  if (pedido.estado !== 'listo') return pedido.estado;
+  const minutosPasados = Math.floor((ahora.getTime() - new Date(pedido.fechaRecojo).getTime()) / 60000);
+  return minutosPasados > 15 ? 'vencido' : 'listo';
+}
+
+function adaptarPedido(pedido) {
+  const estado = estadoEnLocal(pedido);
+  const vencidoMin = estado === 'vencido'
+    ? Math.floor((Date.now() - new Date(pedido.fechaRecojo).getTime()) / 60000)
+    : 0;
+  const historial = Object.fromEntries(pedido.historial.map(paso => [
+    paso.estado, new Date(paso.fecha).toTimeString().slice(0, 5),
+  ]));
+  if (pedido.estado === 'rechazado' || pedido.estado === 'cancelado' || pedido.estado === 'no_recogido') {
+    historial.cierre = historial[pedido.estado];
+  }
+  return {
+    codigo: pedido.codigo, idLocal: pedido.idLocal, fecha: fechaLocal(pedido.fechaRecojo),
+    recojo: pedido.horaRecojo, estado, vencidoMin, historial,
+    comensal: pedido.comensal || `Comensal ${pedido.usuarioId}`,
+    telefono: pedido.telefono || '', email: pedido.email || '',
+    pedidosTotal: 1, noRecogidos: 0,
+    motivo: pedido.motivoRechazo || '', detalle: pedido.detalleRechazo || '',
+    items: pedido.items.map(item => ({
+      cant: item.cantidad, nombre: item.nombre,
+      opciones: item.opciones.map(opcion => `${opcion.grupo}: ${opcion.nombre}`).join(' · '),
+      importe: item.importe, nota: item.nota,
+    })),
+  };
+}
+
+let pedidos = [...leerTodosPedidos().map(adaptarPedido), ...pedidosSemilla];
 
 /* ---- Suscripción (useSyncExternalStore) ---- */
 const listeners = new Set();
 const emit = () => listeners.forEach((l) => l());
 const subscribe = (l) => { listeners.add(l); return () => listeners.delete(l); };
 const getSnapshot = () => pedidos;
+export const leerPedidosTienda = getSnapshot;
 export const usePedidos = () => useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
-const actualizar = (codigo, fn) => {
-  pedidos = pedidos.map((p) => (p.codigo === codigo ? fn(p) : p));
+const sincronizar = () => {
+  pedidos = [...leerTodosPedidos().map(adaptarPedido), ...pedidosSemilla];
   emit();
+};
+suscribirPedidos(sincronizar);
+if (typeof window !== 'undefined') setInterval(sincronizar, 60000);
+
+const actualizar = (codigo, estado, fn, motivo = '', detalle = '') => {
+  if (leerTodosPedidos().some(pedido => pedido.codigo === codigo)) {
+    return actualizarEstadoPedido(codigo, estado, motivo, detalle);
+  }
+  const anterior = pedidosSemilla.find(pedido => pedido.codigo === codigo);
+  if (!anterior) return false;
+  pedidosSemilla = pedidosSemilla.map(pedido => pedido.codigo === codigo ? fn(pedido) : pedido);
+  sincronizar();
+  return true;
 };
 
 export const acciones = {
-  preparar: (codigo) => actualizar(codigo, (p) => ({ ...p, estado: 'preparacion', historial: { ...p.historial, preparacion: HORA_ACTUAL } })),
-  marcarListo: (codigo) => actualizar(codigo, (p) => ({ ...p, estado: 'listo', historial: { ...p.historial, listo: HORA_ACTUAL } })),
-  volverARecibido: (codigo) => actualizar(codigo, (p) => ({ ...p, estado: 'recibido', historial: { recibido: p.historial.recibido } })),
-  volverAPreparacion: (codigo) => actualizar(codigo, (p) => {
+  preparar: (codigo) => actualizar(codigo, 'preparacion', (p) => ({ ...p, estado: 'preparacion', historial: { ...p.historial, preparacion: horaActual() } })),
+  marcarListo: (codigo) => actualizar(codigo, 'listo', (p) => ({ ...p, estado: 'listo', historial: { ...p.historial, listo: horaActual() } })),
+  volverARecibido: (codigo) => actualizar(codigo, 'recibido', (p) => ({ ...p, estado: 'recibido', historial: { recibido: p.historial.recibido } })),
+  volverAPreparacion: (codigo) => actualizar(codigo, 'preparacion', (p) => {
     const { listo, ...resto } = p.historial; // quita la hora de "listo"
     return { ...p, estado: 'preparacion', historial: resto };
   }),
-  rechazar: (codigo, motivo, detalle) => actualizar(codigo, (p) => ({
-    ...p, estado: 'rechazado', motivo, detalle, historial: { ...p.historial, cierre: HORA_ACTUAL },
-  })),
-  entregar: (codigo) => actualizar(codigo, (p) => ({ ...p, estado: 'entregado', historial: { ...p.historial, entregado: HORA_ACTUAL } })),
-  noRecogido: (codigo) => actualizar(codigo, (p) => ({ ...p, estado: 'no_recogido', historial: { ...p.historial, cierre: HORA_ACTUAL } })),
+  rechazar: (codigo, motivo, detalle) => actualizar(codigo, 'rechazado', (p) => ({
+    ...p, estado: 'rechazado', motivo, detalle, historial: { ...p.historial, cierre: horaActual() },
+  }), MOTIVOS_RECHAZO.find(opcion => opcion.id === motivo)?.texto || motivo, detalle),
+  entregar: (codigo) => actualizar(codigo, 'entregado', (p) => ({ ...p, estado: 'entregado', historial: { ...p.historial, entregado: horaActual() } })),
+  noRecogido: (codigo) => actualizar(codigo, 'no_recogido', (p) => ({ ...p, estado: 'no_recogido', historial: { ...p.historial, cierre: horaActual() } })),
 };
 
 // Pedidos "en cola": recibidos + en preparación + listos (igual que el subtítulo de la bandeja)
 export const useEnCola = () => {
+  const idLocal = useLocalActivo();
   const pedidos = usePedidos();
-  return pedidos.filter((p) => ['recibido', 'preparacion', 'listo'].includes(p.estado)).length;
+  return pedidos.filter((p) => p.idLocal === idLocal && p.fecha === hoyLocal()
+    && ['recibido', 'preparacion', 'listo'].includes(p.estado)).length;
 };

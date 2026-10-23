@@ -13,7 +13,7 @@ import crypto from 'crypto';
 
 import websiteRoutes from '../website/routes.js';
 import adminRoutes from '../admin/configs/routes.js';
-import { notFoundHandler, viewFlash, viewEnv, viewSession, viewHelpers } from './middlewares.js';
+import { notFoundHandler, viewFlash, viewSession } from './middlewares.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -33,6 +33,18 @@ export default function bootstrap(app) {
   // Body parsers
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
+
+  // Los archivos públicos no necesitan sesión. Servirlos antes evita
+  // escrituras simultáneas del mismo archivo de sesión al cargar una página.
+  const distPath = path.join(__dirname, '../public/dist');
+  if (fs.existsSync(distPath)) {
+    app.use('/dist', express.static(distPath));
+  }
+
+  const publicPath = path.join(__dirname, '../public');
+  if (fs.existsSync(publicPath)) {
+    app.use(express.static(publicPath));
+  }
 
   // CORS middleware - Configurar para Vercel
   app.use((req, res, next) => {
@@ -58,7 +70,7 @@ export default function bootstrap(app) {
   // Configuración de sesiones - Adaptada para Vercel
   const sessionPath = isVercel 
     ? '/tmp/sessions' 
-    : path.join(__dirname, '../../sessions');
+    : path.join(__dirname, '../sessions');
 
   // Crear directorio de sesiones (solo en local)
   if (!isVercel && !fs.existsSync(sessionPath)) {
@@ -78,8 +90,11 @@ export default function bootstrap(app) {
     }
   };
 
-  // En Vercel, usar store con path de /tmp
-  if (isVercel) {
+  // En Windows el almacén de archivos falla a veces al renombrar sesiones
+  // mientras llegan varias peticiones; el almacén en memoria evita ese fallo local.
+  if (!isVercel && process.platform === 'win32') {
+    sessionConfig.store = new session.MemoryStore();
+  } else if (isVercel) {
     // Crear directorio temporal si no existe
     if (!fs.existsSync('/tmp/sessions')) {
       fs.mkdirSync('/tmp/sessions', { recursive: true });
@@ -105,26 +120,13 @@ export default function bootstrap(app) {
 
   // Middlewares
   app.use(viewFlash);
-  app.use(viewEnv);
   app.use(viewSession);
-  app.use(viewHelpers);
 
   // Vistas - Configurar rutas absolutas para Vercel
   const viewsPath = path.join(__dirname, '../views');
   app.engine('ejs', engine);
   app.set('view engine', 'ejs');
   app.set('views', [viewsPath]);
-
-  // Archivos estáticos - Orden importante para Vercel
-  const distPath = path.join(__dirname, '../public/dist');
-  if (fs.existsSync(distPath)) {
-    app.use('/dist', express.static(distPath));
-  }
-  
-  const publicPath = path.join(__dirname, '../public');
-  if (fs.existsSync(publicPath)) {
-    app.use(express.static(publicPath));
-  }
 
   // Variables globales
   app.locals.siteTitle = process.env.SITE_TITLE || 'Mi sitio web';

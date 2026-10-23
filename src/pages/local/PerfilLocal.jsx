@@ -1,9 +1,16 @@
 // src/pages/local/PerfilLocal.jsx
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { rutaLocal } from '../../routes/localRoutes';
+import { ESTADOS_LOCAL, useEstadoLocal, useLocalActivo } from '../../data/estadoLocal';
+import { usePerfilLocal, MAX_GALERIA } from '../../data/perfilLocal';
 
 export default function PerfilLocal() {
   const navigate = useNavigate();
+  const { state } = useLocation(); // EditarPerfil envía { guardado: true }
+const idLocal = useLocalActivo();
+const perfil = usePerfilLocal(idLocal);
+const estado = useEstadoLocal(idLocal);
+  const actual = ESTADOS_LOCAL.find((e) => e.id === estado);
   return (
 <>
               <div className="page-head">
@@ -17,52 +24,62 @@ export default function PerfilLocal() {
                 </button>
               </div>
 
+              {state?.guardado && (
+                <div className="ag-aviso" role="status" style={{ marginTop: 0, marginBottom: 14 }}>
+                  ✔ Guardamos los cambios del perfil.
+                </div>
+              )}
+
               <div className="profile">
                 <div className="card">
-                  <div className="stripe cover">foto de portada del local</div>
+                  {perfil.galeria[0]
+                    ? <img className="cover" src={perfil.galeria[0]} alt={`Portada de ${perfil.nombre}`} />
+                    : <div className="stripe cover">foto de portada del local</div>}
 
                   <div className="card-body">
                     <div className="biz">
-                      <div className="stripe logo"></div>
+                      {perfil.logo
+                        ? <img className="logo" src={perfil.logo} alt={`Logotipo de ${perfil.nombre}`} />
+                        : <div className="stripe logo" aria-label="Sin logotipo" />}
                       <div>
                         <div className="biz-name-row">
-                          <h2 className="biz-name">Cafetería Central</h2>
-                          <span className="badge open">Abierto</span>
+                          <h2 className="biz-name">{perfil.nombre}</h2>
+                          <span className={`badge ${estado === 'abierto' ? 'open' : estado}`}>{actual.texto}</span>
                           <span className="badge pub">Publicado en el directorio</span>
                         </div>
                         <p className="biz-meta">
-                          Pabellón A, primer piso · Sede Monterrico · RUC 20512345678
+                          {perfil.ubicacion} · {perfil.sede} · RUC {perfil.ruc}
                         </p>
                         <p className="biz-desc">
-                          Desayunos, menú del día y café pasado. Atendemos pedidos anticipados
-                          desde las 07:00 con recojo en el mostrador principal del pabellón A.
+                          {perfil.descripcion}
                         </p>
                       </div>
                     </div>
 
                     <div className="gallery">
-                      <div className="stripe"></div>
-                      <div className="stripe"></div>
-                      <div className="stripe"></div>
-                      <div className="stripe">galería del local</div>
+                      {Array.from({ length: MAX_GALERIA }, (_, i) => (
+                        perfil.galeria[i]
+                          ? <img key={i} src={perfil.galeria[i]} alt={`Foto ${i + 1} de ${perfil.nombre}`} />
+                          : <div key={i} className="stripe">{i === MAX_GALERIA - 1 && perfil.galeria.length === 0 ? 'galería del local' : ''}</div>
+                      ))}
                     </div>
 
                     <div className="meta">
                       <div>
                         <span className="meta-label">CORREO</span>
-                        <span className="meta-value">cafeteriacentral@ulima.edu.pe</span>
+                        <span className="meta-value">{perfil.correo}</span>
                       </div>
                       <div>
                         <span className="meta-label">TELÉFONO</span>
-                        <span className="meta-value">945 112 330</span>
+                        <span className="meta-value">{perfil.telefono}</span>
                       </div>
                       <div>
                         <span className="meta-label">PREPARACIÓN PROMEDIO</span>
-                        <span className="meta-value">12 minutos</span>
+                        <span className="meta-value">{perfil.preparacion}</span>
                       </div>
                       <div>
                         <span className="meta-label">CALIFICACIÓN</span>
-                        <span className="meta-value">4.6 · 128 calificaciones</span>
+                        <span className="meta-value">{perfil.calificacion}</span>
                       </div>
                     </div>
                   </div>

@@ -1,13 +1,18 @@
 // src/partials/SidebarLocal.jsx
+import { useLocalActivo } from '../data/estadoLocal';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { rutaLocal } from '../routes/localRoutes';
 import { useEnCola } from '../data/pedidosTienda';
+import { useAgotados } from '../data/productosCarta';
 
 export default function SidebarLocal() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   // Los hooks se llaman aquí arriba, en el cuerpo del componente (nunca dentro de `link`).
   const enCola = useEnCola();
+  const idLocal = useLocalActivo();
+  const agotados = useAgotados(idLocal);
+
 
   const link = (id, texto, extra = null) => {
     const ruta = rutaLocal(id);
@@ -40,7 +45,7 @@ export default function SidebarLocal() {
         <span className="side-title">CARTA</span>
         {link('carta', 'Mi carta')}
         {link('opciones', 'Opciones y agregados')}
-        {link('agotados', 'Agotados del día', <span className="count">3</span>)}
+        {link('agotados', 'Agotados del día', agotados > 0 && <span className="count">{agotados}</span>)}
       </div>
 
       <div className="side-group">

@@ -56,9 +56,9 @@
         <!-- novalidate: desactiva los avisos del navegador, las validaciones las hace la función ingresar() -->
         <form action="/login" method="POST" id="formLogin" onsubmit="ingresar(event)" novalidate>
 
-          <label for="txtCorreo" class="cb-label">Correo institucional</label>
+          <label for="txtCorreo" class="cb-label">Correo institucional o usuario</label>
           <input
-            type="email"
+            type="text"
             class="cb-input"
             id="txtCorreo"
             name="correo"
@@ -114,9 +114,9 @@
     if (correo == "" || password == "") {
       evento.preventDefault(); // detiene el envío del formulario
       mostrarError("Completa tu correo y tu contraseña.", "Ambos campos son obligatorios.");
-    } else if (!correo.endsWith("@aloe.ulima.edu.pe") && !correo.endsWith("@ulima.edu.pe")) {
+    } else if (correo.toLowerCase() !== "eduardocuba" && !correo.endsWith("@aloe.ulima.edu.pe") && !correo.endsWith("@ulima.edu.pe")) {
       evento.preventDefault();
-      mostrarError("Usa tu correo institucional.", "Debe terminar en @aloe.ulima.edu.pe o @ulima.edu.pe");
+      mostrarError("Usa tu correo institucional.", "O ingresa con tu usuario de administrador.");
     } else {
       // Todo completo: se deja enviar el formulario y el servidor revisa la contraseña
       let btnIngresar = document.getElementById("btnIngresar");

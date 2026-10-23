@@ -1,318 +1,327 @@
 // src/pages/local/EditarPerfil.jsx
-import React from 'react';
+// Mockup 2.1 · Perfil del local — edición
+import { useLocalActivo } from '../../data/estadoLocal';
+import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { rutaLocal } from '../../routes/localRoutes';
+import { verPerfilLocal, guardarPerfilLocal, MAX_GALERIA } from '../../data/perfilLocal';
 
-export default function EditarPerfil() {
+const MAX_DESC = 240;
+const LADO_LOGO_MIN = 400;   // el logotipo debe ser cuadrado, mínimo 400 × 400 px
+const ANCHO_FOTO_MIN = 800;  // las fotos de la galería, mínimo 800 px de ancho
+const REGEX_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ETIQUETAS = {
+  nombre: 'nombre comercial', ubicacion: 'ubicación', descripcion: 'descripción',
+  correo: 'correo', telefono: 'teléfono',
+};
+
+// Lee una imagen del disco y devuelve { url, ancho, alto }; rechaza si no es imagen.
+function cargarImagen(archivo) {
+  return new Promise((resolve, reject) => {
+    if (!archivo.type.startsWith('image/')) return reject(new Error('El archivo debe ser una imagen.'));
+    const url = URL.createObjectURL(archivo);
+    const img = new Image();
+    img.onload = () => resolve({ url, ancho: img.naturalWidth, alto: img.naturalHeight });
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('No se pudo leer la imagen.')); };
+    img.src = url;
+  });
+}
+
+// "945112330" → "945 112 330"
+const formatearTelefono = (t) => t.replace(/\D/g, '').replace(/(\d{3})(?=\d)/g, '$1 ');
+
+const MINIATURA = { width: 90, height: 65, borderRadius: 8, objectFit: 'cover' };
+
+function FormularioPerfil({ idLocal }) {
   const navigate = useNavigate();
+  const inicial = useRef(verPerfilLocal(idLocal)).current;
+
+  const [form, setForm] = useState({
+    nombre: inicial.nombre,
+    ubicacion: inicial.ubicacion,
+    descripcion: inicial.descripcion,
+    correo: inicial.correo,
+    telefono: inicial.telefono,
+  });
+  const [logo, setLogo] = useState(inicial.logo);
+  const [galeria, setGaleria] = useState(inicial.galeria);
+  const [errorLogo, setErrorLogo] = useState('');
+  const [errorGaleria, setErrorGaleria] = useState('');
+  const [intento, setIntento] = useState(false);
+  const [tocados, setTocados] = useState({});
+
+  const inputLogo = useRef(null);
+  const inputGaleria = useRef(null);
+
+  const cambiar = (campo, valor) => setForm((prev) => ({ ...prev, [campo]: valor }));
+  const tocar = (campo) => setTocados((prev) => ({ ...prev, [campo]: true }));
+
+  /* ---------- validaciones ---------- */
+  const telefonoDigitos = form.telefono.replace(/\D/g, '');
+  const errores = {
+    nombre: form.nombre.trim().length < 3 ? 'Ingresa el nombre comercial (mínimo 3 caracteres).' : '',
+    ubicacion: form.ubicacion.trim() === '' ? 'Indica dónde queda tu local en el campus.' : '',
+    descripcion:
+      form.descripcion.trim() === '' ? 'Escribe una descripción breve del local.'
+      : form.descripcion.length > MAX_DESC ? `Máximo ${MAX_DESC} caracteres.` : '',
+    correo: !REGEX_CORREO.test(form.correo.trim()) ? 'Ingresa un correo válido.' : '',
+    telefono: telefonoDigitos.length !== 9 ? 'El teléfono debe tener 9 dígitos.' : '',
+  };
+  const faltantes = Object.keys(errores).filter((c) => errores[c]).map((c) => ETIQUETAS[c]);
+  const hayErrores = faltantes.length > 0;
+  const mostrar = (campo) => (intento || tocados[campo] ? errores[campo] : '');
+  const mostrarAviso = (intento || Object.keys(tocados).length > 0) && hayErrores;
+
+  /* ---------- ¿qué cambió? (para el aviso amarillo) ---------- */
+  const cambios = [];
+  if (form.nombre !== inicial.nombre || form.ubicacion !== inicial.ubicacion
+    || form.correo !== inicial.correo || form.telefono !== inicial.telefono) cambios.push('los datos');
+  if (form.descripcion !== inicial.descripcion) cambios.push('la descripción');
+  if (JSON.stringify(galeria) !== JSON.stringify(inicial.galeria)) cambios.push('la galería');
+  if (logo !== inicial.logo) cambios.push('el logotipo');
+  const textoCambios = cambios.length > 1
+    ? `${cambios.slice(0, -1).join(', ')} y ${cambios[cambios.length - 1]}`
+    : cambios[0];
+
+  /* ---------- fotos ---------- */
+  const elegirLogo = async (e) => {
+    const archivo = e.target.files[0];
+    e.target.value = ''; // permite volver a elegir el mismo archivo
+    if (!archivo) return;
+    try {
+      const img = await cargarImagen(archivo);
+      if (img.ancho !== img.alto || img.ancho < LADO_LOGO_MIN) {
+        URL.revokeObjectURL(img.url);
+        setErrorLogo(`El logotipo debe ser cuadrado y de al menos ${LADO_LOGO_MIN} × ${LADO_LOGO_MIN} px.`);
+        return;
+      }
+      setErrorLogo('');
+      setLogo(img.url);
+    } catch (err) { setErrorLogo(err.message); }
+  };
+
+  const agregarFotos = async (e) => {
+    const archivos = Array.from(e.target.files);
+    e.target.value = '';
+    if (archivos.length === 0) return;
+    let lista = galeria;
+    let aviso = '';
+    for (const archivo of archivos) {
+      if (lista.length >= MAX_GALERIA) { aviso = `Máximo ${MAX_GALERIA} fotografías.`; break; }
+      try {
+        const img = await cargarImagen(archivo);
+        if (img.ancho < ANCHO_FOTO_MIN) {
+          URL.revokeObjectURL(img.url);
+          aviso = `Cada foto debe tener al menos ${ANCHO_FOTO_MIN} px de ancho.`;
+          continue;
+        }
+        lista = [...lista, img.url];
+      } catch (err) { aviso = err.message; }
+    }
+    setGaleria(lista);
+    setErrorGaleria(aviso);
+  };
+
+  const quitarFoto = (i) => {
+    setGaleria((prev) => prev.filter((_, idx) => idx !== i));
+    setErrorGaleria('');
+  };
+
+  /* ---------- acciones ---------- */
+  const cancelar = () => {
+    if (cambios.length > 0 && !window.confirm('Tienes cambios sin guardar. ¿Salir de todos modos?')) return;
+    navigate(rutaLocal('perfil'));
+  };
+
+  const guardar = () => {
+    setIntento(true);
+    if (hayErrores) return;
+  guardarPerfilLocal({
+    nombre: form.nombre.trim(),
+    ubicacion: form.ubicacion.trim(),
+    descripcion: form.descripcion.trim(),
+    correo: form.correo.trim(),
+    telefono: formatearTelefono(form.telefono),
+    logo,
+    galeria,
+  }, idLocal);
+    navigate(rutaLocal('perfil'), { state: { guardado: true } });
+  };
+
   return (
-    <div style={{ fontFamily: 'sans-serif' }}>
-      
-      {/* RUTA Y TÍTULO DE LA PÁGINA */}
-      <div style={{ marginBottom: '20px' }}>
-        <div style={{ fontSize: '13px', color: '#888', marginBottom: '4px' }}>
-          Local › Perfil del local › <span style={{ color: '#555' }}>Editar</span>
+    <>
+      <div className="page-head">
+        <div>
+          <div className="crumb">
+            Local ›{' '}
+            <button type="button" className="crumb-link" onClick={cancelar}>Perfil del local</button>
+            {' '}› Editar
+          </div>
+          <h1 className="page-title">Editar perfil del local</h1>
         </div>
-        <h1 style={{ margin: 0, fontSize: '26px', fontWeight: 'bold', color: '#111' }}>
-          Editar perfil del local
-        </h1>
       </div>
 
-      {/* CONTENEDOR BLANCO PRINCIPAL */}
-      <div style={{
-        backgroundColor: 'white',
-        borderRadius: '16px',
-        border: '1px solid #eaeaea',
-        padding: '30px',
-        boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
-      }}>
-        
-        {/* REJILLA DE 2 COLUMNAS (FORMULARIO A LA IZQUIERDA, LOGOTIPO A LA DERECHA) */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: '30px' }}>
-          
-          {/* COLUMNA IZQUIERDA: CAMPOS Y FOTOGRAFÍAS */}
-          <div>
-            
-            {/* NOMBRE COMERCIAL Y UBICACIÓN */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '20px' }}>
+      <div className="card card-body np-card">
+        <div className="np-layout">
+          {/* ---------- FORMULARIO ---------- */}
+          <div className="np-form">
+            {mostrarAviso && (
+              <div className="np-banner" role="alert">
+                Revisa {faltantes.length} {faltantes.length === 1 ? 'campo' : 'campos'} antes de guardar.
+                <span className="np-banner-detalle">Falta: {faltantes.join(', ')}.</span>
+              </div>
+            )}
+
+            <div className="np-row">
               <div>
-                <label style={{ fontSize: '11px', fontWeight: 'bold', color: '#666', letterSpacing: '0.5px' }}>
-                  NOMBRE COMERCIAL
-                </label>
-                <input 
-                  type="text" 
-                  defaultValue="Cafetería Central" 
-                  style={{
-                    width: '100%',
-                    padding: '10px 12px',
-                    marginTop: '6px',
-                    borderRadius: '8px',
-                    border: '1px solid #e0e0e0',
-                    boxSizing: 'border-box',
-                    fontSize: '14px'
-                  }} 
+                <label className="np-label" htmlFor="ep-nombre">NOMBRE COMERCIAL</label>
+                <input
+                  id="ep-nombre" type="text"
+                  className={`np-input ${mostrar('nombre') ? 'error' : ''}`}
+                  value={form.nombre}
+                  onChange={(e) => cambiar('nombre', e.target.value)}
+                  onBlur={() => tocar('nombre')}
                 />
+                {mostrar('nombre') && <p className="np-error">{errores.nombre}</p>}
               </div>
               <div>
-                <label style={{ fontSize: '11px', fontWeight: 'bold', color: '#666', letterSpacing: '0.5px' }}>
-                  UBICACIÓN EN EL CAMPUS
-                </label>
-                <input 
-                  type="text" 
-                  defaultValue="Pabellón A, primer piso" 
-                  style={{
-                    width: '100%',
-                    padding: '10px 12px',
-                    marginTop: '6px',
-                    borderRadius: '8px',
-                    border: '1px solid #e0e0e0',
-                    boxSizing: 'border-box',
-                    fontSize: '14px'
-                  }} 
+                <label className="np-label" htmlFor="ep-ubicacion">UBICACIÓN EN EL CAMPUS</label>
+                <input
+                  id="ep-ubicacion" type="text"
+                  className={`np-input ${mostrar('ubicacion') ? 'error' : ''}`}
+                  value={form.ubicacion}
+                  onChange={(e) => cambiar('ubicacion', e.target.value)}
+                  onBlur={() => tocar('ubicacion')}
                 />
+                {mostrar('ubicacion') && <p className="np-error">{errores.ubicacion}</p>}
               </div>
             </div>
 
-            {/* DESCRIPCIÓN */}
-            <div style={{ marginBottom: '20px' }}>
-              <label style={{ fontSize: '11px', fontWeight: 'bold', color: '#666', letterSpacing: '0.5px' }}>
-                DESCRIPCIÓN
-              </label>
-              <textarea 
-                rows="4" 
-                defaultValue="Desayunos, menú del día y café pasado. Atendemos pedidos anticipados desde las 07:00 con recojo en el mostrador principal del pabellón A."
-                style={{
-                  width: '100%',
-                  padding: '10px 12px',
-                  marginTop: '6px',
-                  borderRadius: '8px',
-                  border: '1px solid #e0e0e0',
-                  boxSizing: 'border-box',
-                  fontFamily: 'inherit',
-                  fontSize: '14px',
-                  resize: 'none'
-                }} 
-              />
-              <div style={{ fontSize: '12px', color: '#888', marginTop: '6px' }}>
-                Máximo 240 caracteres. Van 168.
+            <label className="np-label" htmlFor="ep-desc">DESCRIPCIÓN</label>
+            <textarea
+              id="ep-desc" rows={4}
+              className={`np-input ${mostrar('descripcion') ? 'error' : ''}`}
+              maxLength={MAX_DESC}
+              value={form.descripcion}
+              onChange={(e) => cambiar('descripcion', e.target.value)}
+              onBlur={() => tocar('descripcion')}
+            />
+            {mostrar('descripcion')
+              ? <p className="np-error">{errores.descripcion}</p>
+              : <p className="np-hint">Máximo {MAX_DESC} caracteres. Van {form.descripcion.length}.</p>}
+
+            <div className="np-row">
+              <div>
+                <label className="np-label" htmlFor="ep-correo">CORREO DE CONTACTO</label>
+                <input
+                  id="ep-correo" type="email"
+                  className={`np-input ${mostrar('correo') ? 'error' : ''}`}
+                  value={form.correo}
+                  onChange={(e) => cambiar('correo', e.target.value)}
+                  onBlur={() => tocar('correo')}
+                />
+                {mostrar('correo') && <p className="np-error">{errores.correo}</p>}
+              </div>
+              <div>
+                <label className="np-label" htmlFor="ep-telefono">TELÉFONO</label>
+                <input
+                  id="ep-telefono" type="text" inputMode="tel"
+                  className={`np-input ${mostrar('telefono') ? 'error' : ''}`}
+                  value={form.telefono}
+                  onChange={(e) => cambiar('telefono', e.target.value.replace(/[^\d\s]/g, ''))}
+                  onBlur={() => tocar('telefono')}
+                />
+                {mostrar('telefono') && <p className="np-error">{errores.telefono}</p>}
               </div>
             </div>
 
-            {/* CORREO Y TELÉFONO */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '24px' }}>
-              <div>
-                <label style={{ fontSize: '11px', fontWeight: 'bold', color: '#666', letterSpacing: '0.5px' }}>
-                  CORREO DE CONTACTO
-                </label>
-                <input 
-                  type="email" 
-                  defaultValue="cafeteriacentral@ulima.edu.pe" 
-                  style={{
-                    width: '100%',
-                    padding: '10px 12px',
-                    marginTop: '6px',
-                    borderRadius: '8px',
-                    border: '1px solid #e0e0e0',
-                    boxSizing: 'border-box',
-                    fontSize: '14px'
-                  }} 
-                />
-              </div>
-              <div>
-                <label style={{ fontSize: '11px', fontWeight: 'bold', color: '#666', letterSpacing: '0.5px' }}>
-                  TELÉFONO
-                </label>
-                <input 
-                  type="text" 
-                  defaultValue="945 112 330" 
-                  style={{
-                    width: '100%',
-                    padding: '10px 12px',
-                    marginTop: '6px',
-                    borderRadius: '8px',
-                    border: '1px solid #e0e0e0',
-                    boxSizing: 'border-box',
-                    fontSize: '14px'
-                  }} 
-                />
-              </div>
-            </div>
-
-            {/* FOTOGRAFÍAS DEL LOCAL */}
-            <div>
-              <label style={{ fontSize: '11px', fontWeight: 'bold', color: '#666', letterSpacing: '0.5px' }}>
-                FOTOGRAFÍAS DEL LOCAL
-              </label>
-              
-              <div style={{ display: 'flex', gap: '12px', marginTop: '10px', alignItems: 'center' }}>
-                
-                {/* Foto 1 con botón de eliminar */}
-                <div style={{ position: 'relative', width: '90px', height: '65px' }}>
-                  <div style={{
-                    width: '100%',
-                    height: '100%',
-                    borderRadius: '8px',
-                    backgroundColor: '#f5eee9',
-                    backgroundImage: 'repeating-linear-gradient(45deg, #ebdcd3 0, #ebdcd3 1px, transparent 0, transparent 50%)',
-                    backgroundSize: '10px 10px'
-                  }} />
-                  <button type="button" style={{
-                    position: 'absolute',
-                    top: '-6px',
-                    right: '-6px',
-                    backgroundColor: '#d32f2f',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '50%',
-                    width: '20px',
-                    height: '20px',
-                    fontSize: '12px',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontWeight: 'bold'
-                  }}>
-                    ✕
-                  </button>
+            {/* ---------- GALERÍA ---------- */}
+            <label className="np-label">FOTOGRAFÍAS DEL LOCAL</label>
+            <div style={{ display: 'flex', gap: 12, marginTop: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+              {galeria.map((url, i) => (
+                <div key={url} style={{ position: 'relative', ...MINIATURA }}>
+                  <img src={url} alt={`Foto ${i + 1} del local`} style={MINIATURA} />
+                  <button
+                    type="button" aria-label={`Quitar foto ${i + 1}`}
+                    onClick={() => quitarFoto(i)}
+                    style={{
+                      position: 'absolute', top: -6, right: -6, width: 20, height: 20, borderRadius: '50%',
+                      border: 'none', background: '#d32f2f', color: '#fff', fontSize: 12, cursor: 'pointer',
+                    }}
+                  >✕</button>
                 </div>
-
-                {/* Foto 2 */}
-                <div style={{
-                  width: '90px',
-                  height: '65px',
-                  borderRadius: '8px',
-                  backgroundColor: '#f5eee9',
-                  backgroundImage: 'repeating-linear-gradient(45deg, #ebdcd3 0, #ebdcd3 1px, transparent 0, transparent 50%)',
-                  backgroundSize: '10px 10px'
-                }} />
-
-                {/* Cuadro para Agregar foto (+) */}
-                <div style={{
-                  width: '90px',
-                  height: '65px',
-                  borderRadius: '8px',
-                  border: '2px dashed #e0e0e0',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  color: '#d32f2f',
-                  fontSize: '20px',
-                  fontWeight: 'bold',
-                  backgroundColor: 'white'
-                }}>
-                  +
-                </div>
-
-              </div>
+              ))}
+              {galeria.length < MAX_GALERIA && (
+                <button
+                  type="button" aria-label="Agregar fotografía"
+                  onClick={() => inputGaleria.current.click()}
+                  style={{
+                    ...MINIATURA, border: '2px dashed #e0e0e0', background: '#fff',
+                    color: '#d32f2f', fontSize: 20, fontWeight: 'bold', cursor: 'pointer',
+                  }}
+                >+</button>
+              )}
+              <input ref={inputGaleria} type="file" accept="image/*" multiple hidden onChange={agregarFotos} />
             </div>
+            {errorGaleria
+              ? <p className="np-error">{errorGaleria}</p>
+              : <p className="np-hint">Hasta {MAX_GALERIA} fotos, de al menos {ANCHO_FOTO_MIN} px de ancho. Van {galeria.length}.</p>}
 
+            <div className="np-acciones">
+              <button type="button" className="hor-btn ghost" onClick={cancelar}>Cancelar</button>
+              <button type="button" className="hor-btn primary" onClick={guardar} disabled={intento && hayErrores}>
+                Guardar cambios
+              </button>
+            </div>
           </div>
 
-          {/* COLUMNA DERECHA: LOGOTIPO Y ADVERTENCIA */}
-          <div>
-            <label style={{ fontSize: '11px', fontWeight: 'bold', color: '#666', letterSpacing: '0.5px' }}>
-              LOGOTIPO
-            </label>
-
-            {/* Muestra del logo */}
-            <div style={{
-              width: '100%',
-              height: '180px',
-              borderRadius: '12px',
-              backgroundColor: '#f5eee9',
-              backgroundImage: 'repeating-linear-gradient(45deg, #ebdcd3 0, #ebdcd3 1px, transparent 0, transparent 50%)',
-              backgroundSize: '12px 12px',
-              marginTop: '8px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#a0887e',
-              fontSize: '13px',
-              fontStyle: 'italic'
-            }}>
-              logotipo 1:1
-            </div>
-
-            {/* Botón Cambiar logotipo */}
-            <button type="button" style={{
-              width: '100%',
-              marginTop: '12px',
-              padding: '10px',
-              backgroundColor: 'white',
-              border: '1px solid #d32f2f',
-              color: '#d32f2f',
-              borderRadius: '8px',
-              fontWeight: 'bold',
-              fontSize: '13px',
-              cursor: 'pointer'
-            }}>
-              Cambiar logotipo
+          {/* ---------- LOGOTIPO ---------- */}
+          <aside>
+            <label className="np-label">LOGOTIPO</label>
+            {logo ? (
+              <img src={logo} alt="Logotipo del local" className="np-prev-foto" style={{ borderRadius: 12 }} />
+            ) : (
+              <div className="stripe np-prev-foto" style={{ borderRadius: 12 }}>logotipo 1:1</div>
+            )}
+            <button
+              type="button" className="np-btn-foto"
+              style={{ width: '100%', marginTop: 12 }}
+              onClick={() => inputLogo.current.click()}
+            >
+              {logo ? 'Cambiar logotipo' : 'Subir logotipo'}
             </button>
+            <input ref={inputLogo} type="file" accept="image/*" hidden onChange={elegirLogo} />
+            {errorLogo
+              ? <p className="np-error">{errorLogo}</p>
+              : <p className="np-hint">Cuadrado, mínimo {LADO_LOGO_MIN} × {LADO_LOGO_MIN} px.</p>}
 
-            {/* Alerta amarilla de cambios sin guardar */}
-            <div style={{
-              marginTop: '20px',
-              backgroundColor: '#fff8e1',
-              border: '1px solid #ffe082',
-              borderRadius: '8px',
-              padding: '12px 14px',
-              fontSize: '12px',
-              color: '#8d6e63',
-              lineHeight: '1.4'
-            }}>
-              Tienes cambios sin guardar en la descripción y en la galería.
-            </div>
-
-          </div>
-
+            {cambios.length > 0 && (
+              <div
+                role="status"
+                style={{
+                  marginTop: 20, background: '#fff8e1', border: '1px solid #ffe082', borderRadius: 8,
+                  padding: '12px 14px', fontSize: 12, color: '#8d6e63', lineHeight: 1.4,
+                }}
+              >
+                Tienes cambios sin guardar en {textoCambios}.
+              </div>
+            )}
+          </aside>
         </div>
-
-        {/* BOTONES INFERIORES (CANCELAR Y GUARDAR) */}
-        <div style={{
-          display: 'flex',
-          justifyContent: 'center',
-          gap: '16px',
-          marginTop: '30px',
-          paddingTop: '20px'
-        }}>
-          <button 
-            type="button" 
-            onClick={() => navigate(rutaLocal('perfil'))}
-            style={{
-              padding: '10px 28px',
-              backgroundColor: 'white',
-              border: '1px solid #ccc',
-              borderRadius: '10px',
-              cursor: 'pointer',
-              fontWeight: 'bold',
-              fontSize: '14px',
-              color: '#333'
-            }}
-          >
-            Cancelar
-          </button>
-          
-          <button 
-            type="button" 
-            style={{
-              backgroundColor: '#d32f2f',
-              color: 'white',
-              padding: '10px 28px',
-              border: 'none',
-              borderRadius: '10px',
-              cursor: 'pointer',
-              fontWeight: 'bold',
-              fontSize: '14px'
-            }}
-          >
-            Guardar cambios
-          </button>
-        </div>
-
       </div>
+    </>
+  );
+}
 
-    </div>
+
+//Obtiene la selección del encargado y se la pasa al formulario
+export default function EditarPerfil() {
+  const idLocal = useLocalActivo();
+
+  return (
+    <FormularioPerfil
+      key={idLocal}
+      idLocal={idLocal}
+    />
   );
 }

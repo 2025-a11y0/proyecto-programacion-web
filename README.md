@@ -242,11 +242,12 @@ Una sola vista con 4 estados, según la variable `paso`:
 
 ### 4.7 Usuarios de prueba
 
-Todas las cuentas tienen la contraseña `Coffee123`:
+Las cuentas iniciales usan `Coffee123`. La cuenta adicional `eduardocuba` usa `coffee123` (en minúsculas):
 
 | Rol | Correo |
 |---|---|
 | Administrador | `admin@ulima.edu.pe` |
+| Administrador | `eduardocuba` (también `eduardocuba@ulima.edu.pe`) |
 | Local | `encargado@ulima.edu.pe` |
 | Comensal | `fabrizio.salazar@aloe.ulima.edu.pe` |
 

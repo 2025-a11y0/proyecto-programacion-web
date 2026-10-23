@@ -1,25 +1,21 @@
 // src/widgets/MenusTopbar.jsx
+import { usePerfilesLocales } from '../data/perfilLocal';
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import {
+  ESTADOS_LOCAL, useEstadosLocales, useEstadoLocal, cambiarEstadoLocal, useLocalActivo, cambiarLocalActivo
+       } from '../data/estadoLocal';
 
 // Misma ruta de cierre de sesión que usa el panel del comensal (enlace GET).
 const URL_LOGOUT = '/sign-out';
 const RUTA_PERFIL = '/local/perfil';
 
-const ESTADOS_LOCAL = [
-  { id: 'abierto', texto: 'Abierto', desc: 'Recibes pedidos con normalidad' },
-  { id: 'suspendido', texto: 'Suspendido', desc: 'Pausa la recepción de pedidos nuevos' },
-  { id: 'cerrado', texto: 'Cerrado', desc: 'No recibes pedidos' },
-];
-
-const CLAVE = 'campuspide.estadoLocal';
-
 // Datos de ejemplo: luego vendrán de la base de datos.
 const LOCALES = [
-  { id: 1, nombre: 'Cafetería Central', abierto: true },
-  { id: 2, nombre: 'Sanguchería pabellón E', abierto: true },
-  { id: 3, nombre: 'Café de Biblioteca', abierto: true },
-  { id: 4, nombre: 'Juguería La Fuente', abierto: false },
+  { id: 1, nombre: 'Cafetería Central' },
+  { id: 2, nombre: 'Sanguchería pabellón E' },
+  { id: 3, nombre: 'Café de Biblioteca' },
+  { id: 4, nombre: 'Juguería La Fuente' }
 ];
 const CLAVE_LOCAL = 'campuspide.localActivo';
 
@@ -40,35 +36,64 @@ function useMenu() {
 
 export function SelectorLocal() {
   const { abierto, setAbierto, ref } = useMenu();
-  const [localId, setLocalId] = useState(() => {
-    try { return Number(localStorage.getItem(CLAVE_LOCAL)) || LOCALES[0].id; } catch { return LOCALES[0].id; }
-  });
-  const actual = LOCALES.find((l) => l.id === localId) || LOCALES[0];
 
-  const elegir = (id) => {
-    setLocalId(id);
+  const localId = useLocalActivo();
+  const estados = useEstadosLocales();
+  const perfiles = usePerfilesLocales();
+
+  const locales = LOCALES.map(local => ({
+    ...local,
+    nombre: perfiles[local.id]?.nombre ?? local.nombre
+  }));
+
+  const actual =
+    locales.find(local => local.id === localId) || locales[0];
+
+  const elegir = id => {
+    cambiarLocalActivo(id);
     setAbierto(false);
-    try { localStorage.setItem(CLAVE_LOCAL, String(id)); } catch { /* sin almacenamiento */ }
-    // TODO: cuando exista la API, cargar aquí los datos del local elegido.
   };
 
   return (
     <div className="tb-wrap" ref={ref}>
-      <button type="button" className="selector" aria-haspopup="menu" aria-expanded={abierto}
+      <button
+        type="button"
+        className="selector"
+        aria-haspopup="menu"
+        aria-expanded={abierto}
         onClick={() => setAbierto(!abierto)}>
         <span className="square"></span>
         {actual.nombre}
         <span className="caret"></span>
       </button>
+
       {abierto && (
         <div className="tb-menu tb-menu-izq" role="menu">
-          {LOCALES.map((l) => (
-            <button key={l.id} type="button" role="menuitemradio" aria-checked={l.id === localId}
-              className={`tb-item ${l.id === localId ? 'sel' : ''}`} onClick={() => elegir(l.id)}>
-              <span className={`tb-punto ${l.abierto ? 'abierto' : 'cerrado'}`} />
-              <span><strong>{l.nombre}</strong><small>{l.abierto ? 'Abierto' : 'Cerrado'}</small></span>
-            </button>
-          ))}
+          {locales.map(local => {
+            const estado = estados[local.id];
+
+            const informacion =
+              ESTADOS_LOCAL.find(opcion => opcion.id === estado);
+
+            return (
+              <button
+                key={local.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={local.id === localId}
+                className={`tb-item ${
+                  local.id === localId ? 'sel' : ''
+                }`}
+                onClick={() => elegir(local.id)}>
+                <span className={`tb-punto ${estado}`} />
+
+                <span>
+                  <strong>{local.nombre}</strong>
+                  <small>{informacion?.texto || 'Cerrado'}</small>
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
     </div>
@@ -77,18 +102,14 @@ export function SelectorLocal() {
 
 export function EstadoLocal() {
   const { abierto, setAbierto, ref } = useMenu();
-  const [estado, setEstado] = useState(() => {
-    try { return localStorage.getItem(CLAVE) || 'abierto'; } catch { return 'abierto'; }
-  });
+  const localId = useLocalActivo();
+  const estado = useEstadoLocal(localId);
   const actual = ESTADOS_LOCAL.find((e) => e.id === estado) || ESTADOS_LOCAL[0];
 
-  const elegir = (id) => {
-    setEstado(id);
-    setAbierto(false);
-    try { localStorage.setItem(CLAVE, id); } catch { /* sin almacenamiento */ }
-    // TODO: cuando exista la API, avisar al servidor aquí:
-    // fetch('/api/local/estado', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ estado: id }) });
-  };
+  const elegir = idEstado => {
+  cambiarEstadoLocal(idEstado, localId);
+  setAbierto(false);
+};
 
   return (
     <div className="tb-wrap" ref={ref}>

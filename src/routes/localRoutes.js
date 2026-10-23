@@ -51,7 +51,7 @@ export const SECCIONES_LOCAL = [
   },
   {
     "id": "reseñas",
-    "ruta": "/local/reseñas",
+    "ruta": "/local/resenas",
     "titulo": "Reseñas"
   }
 ];

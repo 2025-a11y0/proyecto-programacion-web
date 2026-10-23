@@ -1,56 +1,50 @@
 // src/pages/local/MiCarta.jsx
+import { useLocalActivo } from '../../data/estadoLocal';
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { CATEGORIAS } from '../../data/categoriasCarta';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { useProductos, quitarProducto, retirarProducto, reponerProducto } from '../../data/productosCarta';
+import { rutaLocal } from '../../routes/localRoutes';
+import {
+  useCategorias, agregarCategoria, renombrarCategoria,
+  eliminarCategoria, validarNombreCategoria,
+} from '../../data/categoriasCarta';
+import ModalConfirmar from '../../widgets/ModalConfirmar';
+import { mostrarAviso } from '../../widgets/Avisos';
 
 const POR_PAGINA = 5;
 
-// Datos de ejemplo (luego vendrán del backend)
-const PRODUCTOS_INICIALES = [
-  { id: 1, categoria: 'desayunos', nombre: 'Sándwich de pollo deshilachado', descripcion: 'Pan francés, pollo deshilachado y salsa criolla · 8 min · 3 grupos de opciones', precio: 9.5, disponible: true },
-  { id: 2, categoria: 'desayunos', nombre: 'Pan con palta', descripcion: 'Pan ciabatta, palta fuerte y tomate · 6 min · 1 grupo de opciones', precio: 8.5, disponible: true },
-  { id: 3, categoria: 'desayunos', nombre: 'Ensalada de frutas', descripcion: 'Papaya, piña, plátano y miel · 5 min', precio: 7.0, disponible: false },
-  { id: 4, categoria: 'desayunos', nombre: 'Tostadas con mermelada', descripcion: 'Pan de molde, mermelada de fresa y mantequilla · 4 min', precio: 5.5, disponible: true },
-  { id: 5, categoria: 'desayunos', nombre: 'Café pasado', descripcion: 'Café de Chanchamayo, taza de 8 oz · 3 min · 2 grupos de opciones', precio: 3.5, disponible: true },
-
-  { id: 6, categoria: 'sandwiches', nombre: 'Sándwich de pavo', descripcion: 'Pan de molde, pavo, queso y lechuga · 6 min', precio: 8.0, disponible: true },
-  { id: 7, categoria: 'sandwiches', nombre: 'Sándwich mixto', descripcion: 'Jamón y queso a la plancha · 5 min', precio: 6.5, disponible: true },
-  { id: 8, categoria: 'sandwiches', nombre: 'Triple clásico', descripcion: 'Palta, tomate y huevo · 7 min', precio: 7.5, disponible: false },
-  { id: 9, categoria: 'sandwiches', nombre: 'Hamburguesa de la casa', descripcion: 'Carne de res, queso y papas al hilo · 10 min', precio: 12.0, disponible: true },
-
-  { id: 10, categoria: 'menu', nombre: 'Menú ejecutivo', descripcion: 'Entrada, segundo y refresco · 12 min', precio: 12.0, disponible: true },
-  { id: 11, categoria: 'menu', nombre: 'Menú light', descripcion: 'Ensalada, plato de fondo ligero y refresco · 12 min', precio: 11.0, disponible: true },
-
-  { id: 12, categoria: 'jugos', nombre: 'Jugo de naranja', descripcion: 'Naranja recién exprimida, vaso de 12 oz · 4 min', precio: 5.0, disponible: true },
-  { id: 13, categoria: 'jugos', nombre: 'Limonada frozen', descripcion: 'Limón, hielo y azúcar · 3 min', precio: 5.5, disponible: true },
-  { id: 14, categoria: 'jugos', nombre: 'Chicha morada', descripcion: 'Jarra personal · 2 min', precio: 4.0, disponible: false },
-  { id: 15, categoria: 'jugos', nombre: 'Emoliente', descripcion: 'Caliente, vaso de 12 oz · 3 min', precio: 3.0, disponible: true },
-
-  { id: 16, categoria: 'snacks', nombre: 'Empanada de carne', descripcion: 'Horneada, porción individual · 4 min', precio: 4.5, disponible: true },
-  { id: 17, categoria: 'snacks', nombre: 'Keke de zanahoria', descripcion: 'Porción individual · 2 min', precio: 3.5, disponible: true },
-
-  { id: 18, categoria: 'postres', nombre: 'Gelatina de fresa', descripcion: 'Vaso de 6 oz · 1 min', precio: 3.0, disponible: true },
-];
-
 export default function MiCarta() {
   const navigate = useNavigate();
-  const [productos, setProductos] = useState(PRODUCTOS_INICIALES);
-  const [categoriaId, setCategoriaId] = useState('desayunos');
-  const [busqueda, setBusqueda] = useState('');
-  const [filtro, setFiltro] = useState('todas'); // todas | disponibles | agotados
-  const [pagina, setPagina] = useState(1);
+  const { state } = useLocation(); // NuevoProducto indica qué categoría mostrar al volver
 
-  const categoria = CATEGORIAS.find((c) => c.id === categoriaId);
+  const idLocal = useLocalActivo();
+  const productos = useProductos(idLocal);
+
+  const categorias = useCategorias(idLocal);
+  const [categoriaId, setCategoriaId] = useState(state?.categoria ?? 'desayunos');
+  const [busqueda, setBusqueda] = useState('');
+  const [filtro, setFiltro] = useState('todas'); // todas | disponibles | agotados | retirados
+  const [pagina, setPagina] = useState(1);
+  const [editorCat, setEditorCat] = useState(null); // null | { modo: 'nueva' | 'editar', nombre }
+  const [errorCat, setErrorCat] = useState('');
+  const [confirmar, setConfirmar] = useState(null); // { titulo, texto, boton, peligro, onSi }
+
+  // si la categoría activa ya no existe (se eliminó), se usa la primera
+  const categoria = categorias.find((c) => c.id === categoriaId) ?? categorias[0];
   const conteo = (id) => productos.filter((p) => p.categoria === id).length;
-  const totalAgotados = productos.filter((p) => !p.disponible).length;
+  const totalAgotados = productos.filter((p) => !p.disponible && !p.retirado).length;
+  const totalRetirados = productos.filter((p) => p.retirado).length;
 
   // productos de la categoría activa, aplicando buscador y filtro
-  const deLaCategoria = productos.filter((p) => p.categoria === categoriaId);
+  const deLaCategoria = productos.filter((p) => p.categoria === categoria.id);
   const filtrados = deLaCategoria.filter((p) => {
     const texto = `${p.nombre} ${p.descripcion}`.toLowerCase();
     const coincideTexto = texto.includes(busqueda.trim().toLowerCase());
     const coincideDisp =
-      filtro === 'todas' || (filtro === 'disponibles' ? p.disponible : !p.disponible);
+      filtro === 'todas' ||
+      (filtro === 'disponibles' && p.disponible && !p.retirado) ||
+      (filtro === 'agotados' && !p.disponible && !p.retirado) ||
+      (filtro === 'retirados' && p.retirado);
     return coincideTexto && coincideDisp;
   });
 
@@ -69,24 +63,74 @@ export default function MiCarta() {
     setPagina(1);
   };
 
-  const quitar = (producto) => {
-    if (window.confirm(`¿Quitar "${producto.nombre}" de tu carta?`)) {
-      setProductos((prev) => prev.filter((p) => p.id !== producto.id));
+  /* ---------- categorías: crear, renombrar, eliminar ---------- */
+  const abrirNueva = () => { setEditorCat({ modo: 'nueva', nombre: '' }); setErrorCat(''); };
+  const abrirEditar = () => { setEditorCat({ modo: 'editar', nombre: categoria.nombre }); setErrorCat(''); };
+
+  const guardarCategoria = () => {
+    const idActual = editorCat.modo === 'editar' ? categoria.id : null;
+
+    const error = validarNombreCategoria(editorCat.nombre, idActual, idLocal);
+
+    if (error) return setErrorCat(error);
+    if (editorCat.modo === 'nueva') {
+      elegirCategoria(agregarCategoria(editorCat.nombre, idLocal));
+      mostrarAviso(`Categoría «${editorCat.nombre.trim()}» creada.`);
+    } else {
+      renombrarCategoria(categoria.id, editorCat.nombre, idLocal);
+      mostrarAviso(`La categoría ahora se llama «${editorCat.nombre.trim()}».`);
     }
+    setEditorCat(null);
+  };
+
+  const borrarCategoria = () => setConfirmar({
+    titulo: `Eliminar la categoría «${categoria.nombre}»`,
+    texto: 'Solo se puede eliminar si no tiene productos. Esta acción no se puede deshacer.',
+    boton: 'Eliminar categoría',
+    peligro: true,
+    onSi: () => {
+      const siguiente = categorias.find((c) => c.id !== categoria.id);
+
+      const motivo = eliminarCategoria(categoria.id, idLocal);
+
+      if (motivo) return mostrarAviso(motivo, 'error');
+      elegirCategoria(siguiente.id);
+      mostrarAviso(`Categoría «${categoria.nombre}» eliminada.`);
+    },
+  });
+
+  /* ---------- productos ---------- */
+  const quitar = (producto) => setConfirmar({
+    titulo: `Quitar «${producto.nombre}» de tu carta`,
+    texto: 'Se elimina del todo, con su foto y sus opciones. Si solo quieres ocultarlo por un tiempo, usa «Retirar».',
+    boton: 'Quitar producto',
+    peligro: true,
+    onSi: () => {
+      quitarProducto(producto.id);
+      mostrarAviso(`«${producto.nombre}» se quitó de tu carta.`);
+    },
+  });
+
+  // Retirar: deja de verlo el comensal, pero el producto se conserva y se puede reponer
+  const alternarRetiro = (producto) => {
+    if (producto.retirado) {
+      reponerProducto(producto.id);
+      mostrarAviso(`«${producto.nombre}» volvió a tu carta.`);
+      return;
+    }
+    setConfirmar({
+      titulo: `Retirar «${producto.nombre}» de la carta`,
+      texto: 'El comensal dejará de verlo. Lo conservas aquí con su foto y sus opciones y puedes reponerlo cuando quieras.',
+      boton: 'Retirar de la carta',
+      onSi: () => {
+        retirarProducto(producto.id);
+        mostrarAviso(`«${producto.nombre}» se retiró de la carta.`);
+      },
+    });
   };
 
   const editar = (producto) => {
-    console.log('Editar producto:', producto); // luego abrirá el formulario de edición
-  };
-
-  // Recibe el producto del formulario y lo agrega a la lista
-  const agregar = (nuevo) => {
-    setProductos((prev) => [...prev, { ...nuevo, id: Date.now() }]);
-    setCategoriaId(nuevo.categoria); // te deja viendo la categoría donde lo guardaste
-    setBusqueda('');
-    setFiltro('todas');
-    setPagina(1);
-    setCreando(false);
+    navigate(`/local/carta/${producto.id}/editar`, { state: { categoriaInicial: categoria.id } });
   };
 
   return (
@@ -96,16 +140,16 @@ export default function MiCarta() {
           <div className="crumb">Carta › Mi carta › {categoria.nombre}</div>
           <h1 className="page-title">Mi carta</h1>
           <p className="page-sub">
-            {productos.length} productos en {CATEGORIAS.length} categorías · {totalAgotados} agotados hoy
+            {productos.length} productos en {categorias.length} categorías · {totalAgotados} agotados hoy · {totalRetirados} retirados
           </p>
         </div>
 
         <div className="page-actions">
-          <button type="button" className="hor-btn ghost">Nueva categoría</button>
+          <button type="button" className="hor-btn ghost" onClick={abrirNueva}>Nueva categoría</button>
           <button
             type="button"
             className="hor-btn primary"
-            onClick={() => navigate('/local/carta/nuevo')}
+            onClick={() => navigate('/local/carta/nuevo', { state: { categoriaInicial: categoria.id } })}
           >
             Nuevo producto
           </button>
@@ -114,18 +158,48 @@ export default function MiCarta() {
 
       <div className="carta-layout">
         {/* ---------- CATEGORÍAS ---------- */}
-        <div className="cat-list">
-          {CATEGORIAS.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              className={`cat-item ${c.id === categoriaId ? 'active' : ''}`}
-              onClick={() => elegirCategoria(c.id)}
-            >
-              <span>{c.nombre}</span>
-              <span className="cat-count">{conteo(c.id)}</span>
-            </button>
-          ))}
+        <div>
+          <div className="cat-list">
+            {categorias.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                className={`cat-item ${c.id === categoria.id ? 'active' : ''}`}
+                onClick={() => elegirCategoria(c.id)}
+              >
+                <span>{c.nombre}</span>
+                <span className="cat-count">{conteo(c.id)}</span>
+              </button>
+            ))}
+          </div>
+
+          {editorCat ? (
+            <div className="cat-editor">
+              <label className="sr-only" htmlFor="cat-nombre">Nombre de la categoría</label>
+              <input
+                id="cat-nombre"
+                className={`hor-input ${errorCat ? 'error' : ''}`}
+                value={editorCat.nombre}
+                maxLength={30}
+                autoFocus
+                placeholder="Nombre de la categoría"
+                onChange={(e) => { setEditorCat({ ...editorCat, nombre: e.target.value }); setErrorCat(''); }}
+                onKeyDown={(e) => e.key === 'Enter' && guardarCategoria()}
+              />
+              {errorCat && <p className="np-error" role="alert">{errorCat}</p>}
+              <div className="cat-editor-botones">
+                <button type="button" className="hor-btn ghost" onClick={() => setEditorCat(null)}>Cancelar</button>
+                <button type="button" className="hor-btn primary" onClick={guardarCategoria}>
+                  {editorCat.modo === 'nueva' ? 'Crear categoría' : 'Guardar nombre'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="cat-editor-botones">
+              <button type="button" className="link-accion" onClick={abrirEditar}>Renombrar «{categoria.nombre}»</button>
+              <button type="button" className="link-accion" onClick={borrarCategoria}>Eliminar</button>
+            </div>
+          )}
         </div>
 
         {/* ---------- PRODUCTOS ---------- */}
@@ -152,11 +226,12 @@ export default function MiCarta() {
               <option value="todas">Disponibilidad: todas</option>
               <option value="disponibles">Disponibilidad: disponibles</option>
               <option value="agotados">Disponibilidad: agotados</option>
+              <option value="retirados">Disponibilidad: retirados</option>
             </select>
           </div>
 
           {visibles.map((p) => (
-            <div key={p.id} className={`prod-card ${p.disponible ? '' : 'agotado'}`}>
+            <div key={p.id} className={`prod-card ${p.disponible && !p.retirado ? '' : 'agotado'}`}>
               {p.foto ? (
                 <img src={p.foto} alt="" className="prod-thumb" style={{ objectFit: 'cover' }} />
               ) : (
@@ -168,14 +243,24 @@ export default function MiCarta() {
                 <div className="prod-desc">{p.descripcion}</div>
               </div>
 
-              <span className={`estado-badge ${p.disponible ? 'disp' : 'agot'}`}>
-                {p.disponible ? 'Disponible' : 'Agotado'}
+              <span className={`estado-badge ${p.retirado ? 'ret' : p.disponible ? 'disp' : 'agot'}`}>
+                {p.retirado ? 'Retirado' : p.disponible ? 'Disponible' : 'Agotado'}
               </span>
 
               <span className="prod-precio">S/ {p.precio.toFixed(2)}</span>
 
               <div className="prod-acciones">
                 <button type="button" className="link-accion" onClick={() => editar(p)}>Editar</button>
+                <button
+                  type="button"
+                  className="link-accion"
+                  onClick={() => navigate(rutaLocal('opciones'), { state: { productoId: p.id } })}
+                >
+                  Opciones
+                </button>
+                <button type="button" className="link-accion" onClick={() => alternarRetiro(p)}>
+                  {p.retirado ? 'Reponer' : 'Retirar'}
+                </button>
                 <button type="button" className="link-accion" onClick={() => quitar(p)}>Quitar</button>
               </div>
             </div>
@@ -184,8 +269,16 @@ export default function MiCarta() {
           {/* categoría sin productos */}
           {deLaCategoria.length === 0 && (
             <div className="carta-vacio">
-              <strong>Esta categoría todavía no tiene productos.</strong>
-              <span>Usa «Nuevo producto» para agregar el primero a «{categoria.nombre}».</span>
+              <strong>La categoría «{categoria.nombre}» aún no tiene productos</strong>
+              <span>Agrega el primero para que aparezca en la carta que ve el comensal.</span>
+              <button
+                type="button"
+                className="hor-btn primary"
+                style={{ marginTop: 12 }}
+                onClick={() => navigate('/local/carta/nuevo', { state: { categoriaInicial: categoria.id } })}
+              >
+                Agregar producto a {categoria.nombre}
+              </button>
             </div>
           )}
 
@@ -237,6 +330,17 @@ export default function MiCarta() {
           )}
         </div>
       </div>
+
+      {confirmar && (
+        <ModalConfirmar
+          titulo={confirmar.titulo}
+          texto={confirmar.texto}
+          boton={confirmar.boton}
+          peligro={confirmar.peligro}
+          onCancelar={() => setConfirmar(null)}
+          onConfirmar={() => { confirmar.onSi(); setConfirmar(null); }}
+        />
+      )}
     </>
   );
 }

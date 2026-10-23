@@ -1,58 +1,109 @@
 // src/pages/local/NuevoProducto.jsx
+import { useLocalActivo } from '../../data/estadoLocal';
 import React, { useState, useRef } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
-import { CATEGORIAS } from '../../data/categoriasCarta';
+import { useNavigate, useLocation, useParams } from 'react-router-dom';
+import { useCategorias } from '../../data/categoriasCarta';
+import { agregarProducto, actualizarProducto, buscarProducto } from '../../data/productosCarta';
 
 const PRECIO_MIN = 3.5;
 const PRECIO_MAX = 18;
 const MAX_DESC = 160;
 const LADO_MIN = 800; // la foto debe ser cuadrada, mínimo 800 × 800 px
+const ETIQUETAS = {
+  nombre: 'nombre', precio: 'precio',
+  tiempo: 'tiempo de preparación', foto: 'fotografía',
+};
 
-export default function NuevoProducto() {
+// La descripción se guarda como «texto · 8 min · 3 grupos de opciones».
+// Para editar, la separamos en: texto, minutos y el resto (grupos de opciones), que se conserva.
+function separarDescripcion(descripcion = '') {
+  const partes = descripcion.split(' · ');
+  const iMin = partes.findIndex((t) => /^\d+ min$/.test(t));
+  const tiempo = iMin >= 0 ? parseInt(partes[iMin], 10) : 5;
+  const texto = (iMin >= 0 ? partes.slice(0, iMin) : partes).join(' · ');
+  const resto = iMin >= 0 ? partes.slice(iMin + 1) : [];
+  return { texto, tiempo, resto };
+}
+
+function FormularioProducto({ idLocal }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const { id } = useParams();
 
-  const categoriaInicial = location.state?.categoriaInicial ?? 'desayunos';
-  const categorias = CATEGORIAS;
+  // Si la URL trae :id estamos editando; si no, es un producto nuevo.
 
-  const onCancelar = () => navigate('/local/carta');
+  const encontrado = id ? buscarProducto(id) : null;
+
+  const existente =
+    encontrado?.idLocal === idLocal ? encontrado : null;
+
+
+
+  const editando = Boolean(existente);
+  const base = existente ? separarDescripcion(existente.descripcion) : null;
+
+//El selector muestra únicamente las categorías del local seleccionado.
+  const categorias = useCategorias(idLocal);
+
+  const categoriaSolicitada =
+    existente?.categoria ?? location.state?.categoriaInicial;
+
+  const categoriaInicial = categorias.some(
+    categoria => categoria.id === categoriaSolicitada
+  )
+    ? categoriaSolicitada
+    : categorias[0].id;
+
+  const onCancelar = () => navigate('/local/carta', { state: { categoria: categoriaInicial } });
+
   
   const inputFoto = useRef(null);
 
   const [form, setForm] = useState({
-    nombre: '',
-    descripcion: '',
+    nombre: existente?.nombre ?? '',
+    descripcion: base?.texto ?? '',
     categoria: categoriaInicial ?? categorias[0].id,
-    precio: '',
-    tiempo: '5',
-    disponible: 'si',
+    precio: existente ? String(existente.precio) : '',
+    tiempo: base ? String(base.tiempo) : '5',
+    disponible: existente && !existente.disponible ? 'no' : 'si',
   });
-  const [foto, setFoto] = useState(null);
+  const [foto, setFoto] = useState(existente?.foto ?? null);
   const [errorFoto, setErrorFoto] = useState('');
   const [intentoGuardar, setIntentoGuardar] = useState(false);
+  const [tocados, setTocados] = useState({});
 
   const cambiar = (campo, valor) => setForm((prev) => ({ ...prev, [campo]: valor }));
+  const tocar = (campo) => setTocados((prev) => ({ ...prev, [campo]: true }));
 
   /* ---------- validaciones ---------- */
   const precioNum = parseFloat(form.precio.replace(',', '.'));
   const tiempoNum = parseInt(form.tiempo, 10);
 
   const errores = {
-    nombre: form.nombre.trim() === '' ? 'Escribe el nombre del producto.' : '',
+    nombre: form.nombre.trim() === '' ? 'Ingresa el nombre del producto.' : '',
     precio:
       isNaN(precioNum) || precioNum < PRECIO_MIN || precioNum > PRECIO_MAX
-        ? `Ingresa un precio entre S/ ${PRECIO_MIN.toFixed(2)} y S/ ${PRECIO_MAX.toFixed(2)}.`
+        ?`El precio debe estar entre S/ ${PRECIO_MIN.toFixed(2)} y S/ ${PRECIO_MAX.toFixed(2)}.`
         : '',
     tiempo:
       isNaN(tiempoNum) || tiempoNum < 1 || tiempoNum > 60
         ? 'Indica un tiempo entre 1 y 60 minutos.'
         : '',
+    // al editar no se exige: los productos de ejemplo todavía no tienen foto
+    foto: foto || editando ? '' : 'La fotografía es obligatoria.',
   };
-  const hayErrores = Object.values(errores).some(Boolean);
-  const mostrar = (campo) => (intentoGuardar ? errores[campo] : '');
+  const faltantes = Object.keys(errores)
+  .filter((campo) => errores[campo])
+  .map((campo) => ETIQUETAS[campo]);
+  const hayErrores = faltantes.length > 0;
+  const mostrar = (campo) => (intentoGuardar || tocados[campo] ? errores[campo] : '');
+  const empezo = intentoGuardar || Object.keys(tocados).length > 0;
+  const mostrarAviso = empezo && hayErrores;
+  const bloqueado = intentoGuardar && hayErrores;
 
   /* ---------- fotografía ---------- */
   const elegirFoto = (e) => {
+    tocar('foto');
     const archivo = e.target.files[0];
     if (!archivo) return;
 
@@ -70,9 +121,15 @@ export default function NuevoProducto() {
         URL.revokeObjectURL(url);
         return;
       }
+      const lienzo = document.createElement('canvas');
+      lienzo.width = LADO_MIN;
+      lienzo.height = LADO_MIN;
+      lienzo.getContext('2d').drawImage(img, 0, 0, LADO_MIN, LADO_MIN);
       setErrorFoto('');
-      setFoto(url);
+      setFoto(lienzo.toDataURL('image/jpeg', 0.8));
+      URL.revokeObjectURL(url);
     };
+    img.onerror = () => { setErrorFoto('No se pudo leer la imagen.'); URL.revokeObjectURL(url); };
     img.src = url;
   };
 
@@ -82,15 +139,37 @@ export default function NuevoProducto() {
     if (hayErrores) return;
 
     const descripcion = form.descripcion.trim();
-    onGuardar({
+    const datos = {
+      idLocal,
       categoria: form.categoria,
       nombre: form.nombre.trim(),
-      descripcion: `${descripcion ? descripcion + ' · ' : ''}${tiempoNum} min`,
+      descripcion: [
+        ...(descripcion ? [descripcion] : []),
+        `${tiempoNum} min`,
+        ...(base ? base.resto : []), // conserva «3 grupos de opciones»
+      ].join(' · '),
       precio: precioNum,
       disponible: form.disponible === 'si',
       foto,
-    });
+    };
+
+    if (editando) actualizarProducto(existente.id, datos);
+    else agregarProducto(datos);
+
+  // vuelve a la carta, en la categoría donde lo guardaste
+    navigate('/local/carta', { state: { categoria: form.categoria } });
   };
+
+  // /local/carta/999/editar con un id que no existe
+  if (id && !existente) {
+    return (
+      <div className="card card-body">
+        <h1 className="page-title">Producto no encontrado</h1>
+        <p>Ese producto ya no está en tu carta.</p>
+        <button type="button" className="hor-btn primary" onClick={() => navigate('/local/carta')}>Volver a Mi carta</button>
+      </div>
+    );
+  }
 
   /* ---------- vista previa ---------- */
   const nombrePrev = form.nombre.trim() || 'Nombre del producto';
@@ -99,23 +178,31 @@ export default function NuevoProducto() {
 
   return (
     <>
-      <div className="page-head">
+       <div className="page-head">
         <div>
           <div className="crumb">
             Carta ›{' '}
             <button type="button" className="crumb-link" onClick={onCancelar}>Mi carta</button>
-            {' '}› Nuevo producto
+            {' '}› {editando ? 'Editar producto' : 'Nuevo producto'}
           </div>
-          <h1 className="page-title">Nuevo producto</h1>
+          <h1 className="page-title">{editando ? 'Editar producto' : 'Nuevo producto'}</h1>
         </div>
       </div>
 
       <div className="card card-body np-card">
         <div className="np-layout">
-          {/* ---------- FORMULARIO ---------- */}
+                    {/* ---------- FORMULARIO ---------- */}
           <div className="np-form">
+            {mostrarAviso && (
+              <div className="np-banner" role="alert">
+                Revisa {faltantes.length} {faltantes.length === 1 ? 'campo' : 'campos'} antes de guardar.
+                <span className="np-banner-detalle">Falta: {faltantes.join(', ')}.</span>
+              </div>
+            )}
+
             <label className="np-label">NOMBRE DEL PRODUCTO</label>
             <input
+              onBlur={() => tocar('nombre')}
               type="text"
               className={`np-input ${mostrar('nombre') ? 'error' : ''}`}
               value={form.nombre}
@@ -155,6 +242,7 @@ export default function NuevoProducto() {
               <div>
                 <label className="np-label">PRECIO (S/)</label>
                 <input
+                  onBlur={() => tocar('precio')}
                   type="text"
                   inputMode="decimal"
                   className={`np-input ${mostrar('precio') ? 'error' : ''}`}
@@ -176,6 +264,7 @@ export default function NuevoProducto() {
               <div>
                 <label className="np-label">TIEMPO DE PREPARACIÓN (MIN)</label>
                 <input
+                  onBlur={() => tocar('tiempo')}
                   type="number"
                   min="1"
                   max="60"
@@ -200,7 +289,7 @@ export default function NuevoProducto() {
             </div>
 
             <label className="np-label">FOTOGRAFÍA DEL PRODUCTO</label>
-            <div className="np-foto-row">
+            <div className={`np-foto-row ${mostrar('foto') || errorFoto ? 'error' : ''}`}>
               {foto ? (
                 <img src={foto} alt="Vista previa" className="np-foto-mini" />
               ) : (
@@ -220,6 +309,8 @@ export default function NuevoProducto() {
                 />
                 {errorFoto ? (
                   <p className="np-error">{errorFoto}</p>
+                ) : mostrar('foto') ? (
+                  <p className="np-error">{errores.foto}</p>
                 ) : (
                   <p className="np-hint">
                     Cuadrada, mínimo {LADO_MIN} × {LADO_MIN} px. La imagen manda en la tarjeta.
@@ -230,7 +321,7 @@ export default function NuevoProducto() {
 
             <div className="np-acciones">
               <button type="button" className="hor-btn ghost" onClick={onCancelar}>Cancelar</button>
-              <button type="button" className="hor-btn primary" onClick={guardar}>Guardar producto</button>
+              <button type="button" className="hor-btn primary" onClick={guardar} disabled={bloqueado}>{editando ? 'Guardar cambios' : 'Guardar producto'}</button>
             </div>
           </div>
 
@@ -257,5 +348,19 @@ export default function NuevoProducto() {
         </div>
       </div>
     </>
+  );
+}
+
+//Pasa el local seleccionado al formulario. La key reinicia sus campos al cambiar de local o de producto.
+// Guarda antes de cambiar de local mientras editas.
+export default function NuevoProducto() {
+  const idLocal = useLocalActivo();
+  const { id } = useParams();
+
+  return (
+    <FormularioProducto
+      key={`${idLocal}-${id || 'nuevo'}`}
+      idLocal={idLocal}
+    />
   );
 }
